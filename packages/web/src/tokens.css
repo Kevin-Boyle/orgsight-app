@@ -1,0 +1,16 @@
+/* Every colour, face and size in the app comes from here. A dark theme only needs new values. */
+:root {
+  --c-ground: #f4f5f8; --c-surface: #ffffff; --c-inset: #f6f7fa; --c-field: #f8f9fb; --c-thead: #fafbfc; --c-group: #edeff4;
+  --c-line: #e1e4ea; --c-line-soft: #edeff3; --c-line-strong: #cdd2db; --c-line-dashed: #aab2c0; --c-connector: #8e97a6; --c-track: #d9dde5;
+  --c-ink: #141922; --c-ink-2: #39424f; --c-muted: #566070;
+  --c-rail: #10141b; --c-rail-text: #c9d0db; --c-rail-active: #262e3d; --c-rail-label: #8c96a6; --c-rail-card: #181e28; --c-rail-track: #2a3342; --c-rail-accent: #8fa0ff; --c-rail-caption: #9aa5b5;
+  --c-accent: #3243c4; --c-accent-hover: #1e2c94; --c-accent-deep: #25339e; --c-accent-tint: #eef0fc; --c-accent-wash: #fafaff; --c-accent-border: #c9cff5; --c-accent-chip: #e6e9fb;
+  --c-stated: #0b6b5d; --c-stated-chip: #ddf2ec; --c-stated-text: #075345;
+  --c-inferred: #a66300; --c-inferred-chip: #ffefd2; --c-inferred-text: #7a4700;
+  --c-risk-chip: #fbe4e1; --c-risk-text: #8e2318; --c-risk-line: #e3b4ae;
+  --c-neutral-chip: #eceef3; --c-evaluating-chip: #f1e9fb; --c-evaluating-text: #5a2a9c;
+  --c-badge: #f3b23d; --c-badge-text: #1b1403;
+  --f-text: 'Inter', system-ui, sans-serif;
+  --f-head: 'Space Grotesk', 'Inter', sans-serif;
+  --f-quote: 'JetBrains Mono', ui-monospace, monospace;
+}

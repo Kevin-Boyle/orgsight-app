@@ -1,0 +1,2 @@
+{ "name": "@orgsight/server", "version": "0.1.0", "private": true, "type": "module",
+  "dependencies": { "@fastify/static": "11.0.0", "@orgsight/shared": "workspace:*", "better-sqlite3": "13.2.0", "drizzle-orm": "0.45.4", "fastify": "5.12.10", "zod": "4.6.7" } }
