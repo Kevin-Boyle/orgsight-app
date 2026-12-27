@@ -1,6 +1,6 @@
 # Orgsight
 
-A local app for seeing the teams inside your accounts: what they work on, who is in them and where you stand. Milestone 1 is done: you can add, change, import and find your own accounts, teams and people. Nothing is fetched from the internet yet.
+A local app for seeing the teams inside your accounts: what they work on, who is in them and where you stand. Milestone 1 is done: you can add, change, import and find your own accounts, teams and people. The free part of the research agents is done too: they run on a schedule while the app is open. The only thing fetched from the internet is a Google Alerts feed whose link you paste into an agent.
 
 ## Run it
 
@@ -42,4 +42,4 @@ Every change except deleting a person can be undone for 30 days in Settings, und
 
 ## Not built yet
 
-Pasting profiles, public sources, refresh, changes, research agents, export, ask and Salesforce sync. Their controls say which milestone brings them.
+Pasting profiles, public sources, refresh, changes, the agent steps that research or cost money, export, ask and Salesforce sync. Their controls say which milestone brings them.

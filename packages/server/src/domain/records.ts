@@ -280,6 +280,7 @@ export function changePerson(tx: Tx, id: string, v: Out<typeof personPatch>, exc
 export function deleteAccount(tx: Tx, id: string) {
   const a = one.account(tx, id);
   // Changes and postings first: they point at teams and people.
+  dropFromAgents(tx, id);
   tx.removeWhere(s.changeEvent, eq(s.changeEvent.accountId, id));
   tx.removeWhere(s.posting, eq(s.posting.accountId, id));
   for (const t of tx.db.select().from(s.team).where(eq(s.team.accountId, id)).all()) deleteTeam(tx, t.id);
@@ -295,6 +296,17 @@ export function deleteAccount(tx: Tx, id: string) {
   return a.name;
 }
 /** Saved pages and published work that nothing points at any more. */
+/** An agent that worked on a deleted account must not go on naming it. */
+export function dropFromAgents(tx: Tx, accountId: string) {
+  for (const a of tx.db.select().from(s.agent).all()) {
+    const feeds = a.plan.feeds?.filter((f) => f.accountId !== accountId), only = a.accountIds?.filter((x) => x !== accountId) ?? null;
+    if (feeds?.length === a.plan.feeds?.length && only?.length === a.accountIds?.length) continue;
+    // With no account left, it is paused. It must not fall back to every account.
+    const idle = only?.length === 0;
+    tx.update(s.agent, a.id, { plan: { ...a.plan, ...(feeds ? { feeds } : {}) }, accountIds: only, ...(idle ? { enabled: false, nextRunAt: null } : {}) });
+  }
+}
+
 export function removeOrphans(tx: Tx) {
   for (const r of tx.db.sqlite.prepare('select id from source_doc where id not in (select source_doc_id from evidence) and id not in (select source_doc_id from posting where source_doc_id is not null)').all() as { id: string }[]) tx.remove(s.sourceDoc, r.id);
   for (const r of tx.db.sqlite.prepare('select id from published_work where id not in (select work_id from published_work_person) and id not in (select work_id from published_work_team)').all() as { id: string }[]) {

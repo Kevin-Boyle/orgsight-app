@@ -343,7 +343,7 @@ export const agent = sqliteTable('agent', {
   name: text('name').notNull(),
   kind: text('kind', { enum: ['scan', 'cleanup', 'enrich', 'research'] }).notNull(),
   /** The steps it runs in order, and any words of guidance from the user. */
-  plan: json<{ steps: string[]; guidance: string | null }>('plan').notNull(),
+  plan: json<{ steps: string[]; guidance: string | null; feeds?: { accountId: string; url: string }[] }>('plan').notNull(),
   /** Null means every account. */
   accountIds: json<string[] | null>('account_ids'),
   schedule: json<{ every: 'day' | 'week' | 'month' | 'manual'; weekday?: number; day?: number; time?: string }>('schedule').notNull(),
@@ -354,6 +354,8 @@ export const agent = sqliteTable('agent', {
   lastRunAt: text('last_run_at'),
 });
 
+/** One thing a run found. key stops the same item from being listed twice. */
+export interface AgentFinding { key: string; step: string; text: string; on: { type: 'account' | 'team' | 'person'; id: string } | null; url: string | null; at: string | null }
 export const agentRun = sqliteTable('agent_run', {
   ...base(),
   agentId: text('agent_id').notNull().references(() => agent.id),
@@ -363,6 +365,7 @@ export const agentRun = sqliteTable('agent_run', {
   finishedAt: text('finished_at'),
   state: text('state', { enum: ['waiting', 'running', 'done', 'failed', 'cap_reached', 'skipped', 'stopped'] }).notNull(),
   summary: text('summary'),
+  findings: json<AgentFinding[]>('findings'),
   costUsd: real('cost_usd').notNull().default(0),
 }, (t) => [index('agent_run_agent').on(t.agentId)]);
 

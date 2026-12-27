@@ -1,5 +1,6 @@
 import { DEFAULT_PORT } from '@orgsight/shared';
-import { buildApp } from './app.ts';
+import { startScheduler } from './agents/run.ts';
+import { buildApp, liveDeps } from './app.ts';
 import { backUpDaily } from './backup.ts';
 import { Store } from './db/store.ts';
 import { clearOldHistory } from './domain/edit.ts';
@@ -18,6 +19,8 @@ await app.listen({ host: '127.0.0.1', port });
 console.log(`Orgsight is running at http://127.0.0.1:${port}`);
 backUpDaily(store, secrets).catch((e) => console.error('The daily backup did not run.', e));
 
+const stopScheduler = startScheduler(store.own, liveDeps);
+
 for (const signal of ['SIGINT', 'SIGTERM'] as const) {
-  process.once(signal, async () => { await app.close(); store.close(); process.exit(0); });
+  process.once(signal, async () => { stopScheduler(); await app.close(); store.close(); process.exit(0); });
 }

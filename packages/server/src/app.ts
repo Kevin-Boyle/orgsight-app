@@ -5,11 +5,16 @@ import { fileURLToPath } from 'node:url';
 import fastifyStatic from '@fastify/static';
 import Fastify from 'fastify';
 import type { Store } from './db/store.ts';
+import { fetchFeed } from './agents/alerts.ts';
+import { registerAgents } from './agents/routes.ts';
+import type { Deps } from './agents/run.ts';
+import { localNow } from './domain/clock.ts';
 import { registerApi } from './routes/api.ts';
 import type { Secrets } from './secrets.ts';
 
 export const webDist = fileURLToPath(new URL('../../web/dist', import.meta.url));
-export interface AppOptions { port: number; secrets: Secrets; dist?: string; /** Development only: the page comes from Vite, which cannot hand out the session cookie. */ noSession?: boolean }
+export interface AppOptions { port: number; secrets: Secrets; dist?: string; /** Development only: the page comes from Vite, which cannot hand out the session cookie. */ noSession?: boolean; agents?: Deps }
+export const liveDeps: Deps = { fetchFeed, now: localNow };
 
 export async function buildApp(store: Store, opts: AppOptions) {
   const app = Fastify({ logger: false });
@@ -41,7 +46,7 @@ export async function buildApp(store: Store, opts: AppOptions) {
   app.addContentTypeParser('application/json', { parseAs: 'string' }, (_req, body, done) => { try { done(null, body ? JSON.parse(body as string) : undefined); } catch { done(Object.assign(new Error('Bad JSON'), { statusCode: 400 })); } });
 
   app.get('/health', async () => ({ app: 'orgsight', pid: process.pid }));
-  await app.register(async (api) => registerApi(api, store, opts.secrets), { prefix: '/api/v1' });
+  await app.register(async (api) => { registerApi(api, store, opts.secrets); registerAgents(api, store, opts.agents ?? liveDeps); }, { prefix: '/api/v1' });
 
   const dist = opts.dist ?? webDist;
   if (existsSync(join(dist, 'index.html'))) {

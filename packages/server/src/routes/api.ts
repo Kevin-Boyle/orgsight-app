@@ -5,6 +5,7 @@ import {
   personView, savedView, searchView, settingsInput, settingsView, shellView, teamInput, teamPatch, teamsView, teamView, toolInput, relationshipInput, workspaceInput, type Region, type SavedView,
 } from '@orgsight/shared';
 import { z, ZodError, type ZodType } from 'zod';
+import { RETENTION_DAYS } from '../agents/run.ts';
 import { backUp, backupFolder, listBackups } from '../backup.ts';
 import type { Db } from '../db/client.ts';
 import * as s from '../db/schema.ts';
@@ -117,7 +118,7 @@ export function registerApi(api: FastifyInstance, store: Store, secrets: Secrets
   page('/settings', settingsView, async () => {
     const n = (t: string) => (store.own.sqlite.prepare(`select count(*) n from ${t}`).get() as { n: number }).n;
     return {
-      monthlyCapUsd: monthCap(store.own)?.monthlyCapUsd ?? 0, excludedRegions: excluded(), hasClaudeKey: await secrets.has(CLAUDE_KEY), retentionDays: 90, dataFile: store.path,
+      monthlyCapUsd: monthCap(store.own)?.monthlyCapUsd ?? 0, excludedRegions: excluded(), hasClaudeKey: await secrets.has(CLAUDE_KEY), retentionDays: RETENTION_DAYS, dataFile: store.path,
       workspace: store.active ?? 'own', hasSample: !!store.sample, own: { accounts: n('account'), teams: n("team where kind = 'team'"), people: n('person where current = 1') }, backups: listBackups(store), backupFolder: backupFolder(store),
     };
   });

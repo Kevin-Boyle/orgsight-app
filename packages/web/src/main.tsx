@@ -7,6 +7,7 @@ import { Shell } from './components/shell.tsx';
 import { Page } from './components/ui.tsx';
 import { ApiError } from './lib.ts';
 import { Account } from './screens/account.tsx';
+import { Agents } from './screens/agents.tsx';
 import { Home } from './screens/home.tsx';
 import { Accounts, People, Teams, teamSearch } from './screens/lists.tsx';
 import { Person } from './screens/person.tsx';
@@ -26,7 +27,7 @@ const later = <P extends string>(path: P, title: string, m: number, what: string
 const router = createRouter({
   routeTree: root.addChildren([
     route('/', Home), route('/accounts/$id', Account), route('/teams/$id', Team), route('/people/$id', Person),
-    route('/accounts', Accounts), route('/people', People), route('/settings', Settings), route('/welcome', Welcome),
+    route('/accounts', Accounts), route('/people', People), route('/settings', Settings), route('/agents', Agents), route('/welcome', Welcome),
     createRoute({ getParentRoute: () => root, path: '/teams', component: Teams, validateSearch: teamSearch }),
     later('/review', 'Review queue', 2, 'Uncertain person matches, team merges and conflicts with your entries wait here for your answer.'),
     later('/changes', 'Changes', 4, 'A dated feed of what changed across all your accounts.'),

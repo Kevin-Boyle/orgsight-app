@@ -133,6 +133,31 @@ test('a person is deleted for good after a confirmation, and is not added again 
   await expect(dialog(page).getByRole('button', { name: 'Add anyway' })).toBeVisible();
 });
 
+test('an agent is set up with a plan, schedule and budget, and runs', async ({ page }) => {
+  await page.goto('/agents');
+  await page.getByRole('button', { name: 'Add an agent' }).click();
+  await page.getByLabel('Agent name').fill('Monday clean-up');
+  await page.getByLabel('Each month').fill('5');
+  await page.getByLabel(/Read Google Alerts/).check();
+  await page.getByRole('button', { name: 'Add agent' }).click();
+  await expect(dialog(page).getByRole('alert')).toContainText('Add at least one Google Alerts feed');
+  await page.getByRole('button', { name: 'Add a feed' }).click();
+  await page.getByLabel('Link for feed 1').fill('https://www.google.com/alerts/feeds/1/2');
+  await look(page, 'form-agent');
+  await page.getByLabel(/Read Google Alerts/).uncheck();
+  await page.getByRole('button', { name: 'Add agent' }).click();
+  const card = page.getByRole('region', { name: 'Monday clean-up', exact: true });
+  await expect(card).toContainText('Every Monday at 7:00 AM');
+  await expect(card).toContainText('$0.00 of $5 this month');
+  await card.getByRole('button', { name: 'Run now: Monday clean-up' }).click();
+  await expect(card).toContainText('1 thin team page');
+  await look(page, 'agents');
+  await card.getByRole('button', { name: 'Pause Monday clean-up' }).click();
+  await expect(card.getByText('Paused')).toBeVisible();
+  await card.getByRole('link', { name: /Open team/ }).click();
+  await h1(page, 'Ordering');
+});
+
 test('settings: cap, regions, backup, undo list and the sample', async ({ page }) => {
   await page.goto('/settings');
   await page.getByLabel(/Monthly spending cap/).fill('25');

@@ -1,5 +1,5 @@
 import { queryOptions } from '@tanstack/react-query';
-import { accountsView, docView, editsView, importView, optionsView, peopleView, savedView, searchView, settingsView, teamsView, type ImportInput } from '@orgsight/shared';
+import { accountsView, agentsView, docView, editsView, importView, optionsView, peopleView, savedView, searchView, settingsView, teamsView, type ImportInput } from '@orgsight/shared';
 import {
   accountView, evidenceView, homeView, personView, shellView, teamView, daysBetween, type AccountView, type HomeView, type PersonView, type TeamView,
 } from '@orgsight/shared';
@@ -34,6 +34,7 @@ export const peopleQuery = queryOptions({ queryKey: ['people'], queryFn: () => g
 export const optionsQuery = (account?: string) => queryOptions({ queryKey: ['options', account ?? ''], queryFn: () => get(`/options${account ? `?account=${encodeURIComponent(account)}` : ''}`, optionsView) });
 export const searchQuery = (q: string) => queryOptions({ queryKey: ['search', q], queryFn: () => get(`/search?q=${encodeURIComponent(q)}`, searchView) });
 export const settingsQuery = queryOptions({ queryKey: ['settings'], queryFn: () => get('/settings', settingsView) });
+export const agentsQuery = queryOptions({ queryKey: ['agents'], queryFn: () => get('/agents', agentsView), refetchInterval: 30_000 });
 export const editsQuery = queryOptions({ queryKey: ['edits'], queryFn: () => get('/edits', editsView) });
 export const docQuery = (id: string) => queryOptions({ queryKey: ['doc', id], queryFn: () => get(`/docs/${id}`, docView) });
 export const shellQuery = queryOptions({ queryKey: ['shell'], queryFn: () => get('/shell', shellView) });

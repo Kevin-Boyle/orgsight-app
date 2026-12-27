@@ -26,7 +26,14 @@
 - Adding a second person with the same name asks first.
 
 ## Research agents
-- Kevin asked for scheduled agents with a plan and a budget. The tables are in place. The screens and the scheduler are planned with milestone 4.
+- Kevin asked for scheduled agents with a plan and a budget. The free part was built ahead of milestones 2 and 3, which wait for Kevin. The paid and page-reading steps come with the milestones that build them.
+- Agents run only while the app is open. Several missed times count as one run, at the next start.
+- Agents work on your own workspace, never on the sample.
+- An alert result is listed under the run. It does not become a fact, and the page behind it is not opened.
+- Only addresses of the form `https://www.google.com/alerts/feeds/…` are asked for, and redirects are refused. Each request is logged.
+- Clean-up only lists duplicates and gaps. It never merges or deletes. The one change an agent makes, an old relationship, can be undone.
+- Budgets are saved but nothing spends yet. Any paid step must check the agent's caps and the overall cap first.
+- Saved page text and agents' findings are cleared after 90 days. Quotes behind facts stay.
 
 # Milestone 0
 

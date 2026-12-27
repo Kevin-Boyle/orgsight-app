@@ -9,11 +9,12 @@ const ICON = {
   home: 'M2.5 7.5L8 2.5l5.5 5v6h-4v-4h-3v4h-4z', accounts: 'M2.5 13.5v-9h5v9M7.5 13.5v-6h6v6M1.5 13.5h13M4.5 7h1M4.5 9.5h1M10 10h1',
   teams: 'M8 2.5v3M8 5.5L3.5 9M8 5.5L12.5 9M2 9h3v3.5H2zM11 9h3v3.5h-3zM6.5 1h3v2h-3z', people: 'M8 7.5a2.5 2.5 0 100-5 2.5 2.5 0 000 5zM3 13.5c.6-2.4 2.5-3.6 5-3.6s4.4 1.2 5 3.6',
   review: 'M3 3.5h10M3 8h10M3 12.5h6M11.5 12.5l1.2 1.2 2-2.4', changes: 'M2 8a6 6 0 0110.5-4M14 8a6 6 0 01-10.5 4M12.5 1.5V4H10M3.5 14.5V12H6', ask: 'M2.5 3.5h11v7.5h-6l-3 2.5V11h-2z',
+  agents: 'M4 5.5h8v7H4zM8 5.5v-3M6.5 2.5h3M6.5 8.5v1M9.5 8.5v1M2 8v2.5M14 8v2.5',
   sources: 'M2.5 4c0-1 2.5-1.7 5.5-1.7s5.5.7 5.5 1.7-2.5 1.7-5.5 1.7S2.5 5 2.5 4zM2.5 4v8c0 1 2.5 1.7 5.5 1.7s5.5-.7 5.5-1.7V4M2.5 8c0 1 2.5 1.7 5.5 1.7s5.5-.7 5.5-1.7',
   sync: 'M4.5 11.5a3 3 0 01.3-6 3.6 3.6 0 016.8.8 2.6 2.6 0 01-.4 5.2zM6.5 9l1.5-1.5L9.5 9M8 7.5V11', settings: 'M2 5h7M12 5h2M2 11h2M7 11h7M10.5 3.5v3M5.5 9.5v3',
 };
 type Item = [keyof typeof ICON, string, string];
-const MAIN: Item[] = [['home', 'Home', '/'], ['accounts', 'Accounts', '/accounts'], ['teams', 'Teams', '/teams'], ['people', 'People', '/people'], ['review', 'Review queue', '/review'], ['changes', 'Changes', '/changes'], ['ask', 'Ask', '/ask']];
+const MAIN: Item[] = [['home', 'Home', '/'], ['accounts', 'Accounts', '/accounts'], ['teams', 'Teams', '/teams'], ['people', 'People', '/people'], ['review', 'Review queue', '/review'], ['changes', 'Changes', '/changes'], ['agents', 'Agents', '/agents'], ['ask', 'Ask', '/ask']];
 const DATA: Item[] = [['sources', 'Sources and spend', '/sources'], ['sync', 'Salesforce sync', '/sync'], ['settings', 'Settings', '/settings']];
 
 function NavItem({ item: [icon, label, to], path, badge }: { item: Item; path: string; badge?: number }) {

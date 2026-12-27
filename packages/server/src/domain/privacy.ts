@@ -15,7 +15,7 @@ export const tombstoneFor = (db: Db, name: string, employer: string) =>
 /** Free text that can name a person. */
 const TEXT: [string, string][] = [
   ['source_doc', 'text'], ['source_doc', 'title'], ['evidence', 'quote'], ['change_event', 'text'], ['change_event', 'short_text'], ['relationship_entry', 'note'], ['note', 'body'],
-  ['claim', 'value'], ['posting', 'names'], ['posting', 'title'], ['published_work', 'summary'], ['published_work', 'title'], ['published_work', 'venue'], ['job', 'label'], ['job', 'step_text'], ['request_log', 'sent_in_words'], ['membership', 'lead_reason'], ['reporting_line', 'manager_label'], ['review_item', 'payload'],
+  ['claim', 'value'], ['posting', 'names'], ['posting', 'title'], ['published_work', 'summary'], ['published_work', 'title'], ['published_work', 'venue'], ['job', 'label'], ['job', 'step_text'], ['request_log', 'sent_in_words'], ['membership', 'lead_reason'], ['reporting_line', 'manager_label'], ['review_item', 'payload'], ['agent_run', 'summary'], ['agent_run', 'findings'],
 ];
 
 /**
@@ -43,6 +43,7 @@ export function forgetPerson(db: Db, id: string): string {
     for (const { q, d } of quotes) if (!kept.has(q)) db.sqlite.prepare("update source_doc set text = replace(text, ?, '[removed]') where id = ?").run(q, d);
     // Any other mention by full name. Skipped when someone else on file has the same name.
     if (!twin) for (const [table, column] of TEXT) db.sqlite.prepare(`update "${table}" set "${column}" = replace("${column}", ?, '[removed]') where instr("${column}", ?) > 0`).run(p.name, p.name);
+    for (const r of db.select().from(s.agentRun).all()) if (r.findings?.some((f) => f.on?.id === id)) db.update(s.agentRun).set({ findings: r.findings.filter((f) => f.on?.id !== id) }).where(eq(s.agentRun.id, r.id)).run();
     // The undo history must not keep them either, so edits that touched this person can no longer be undone.
     for (const e of db.select().from(s.editLog).all()) {
       const text = JSON.stringify(e.changes);

@@ -17,7 +17,7 @@ export function Palette({ close }: { close: () => void }) {
   const to = (path: string) => { close(); void go({ to: path }); };
   const commands: Item[] = ([
     ['Add an account', () => open({ kind: 'account' })], ['Add a team', () => open({ kind: 'team' })], ['Add a person', () => open({ kind: 'person' })], ['Import a CSV file', () => open({ kind: 'import' })],
-    ['Go to Home', () => to('/')], ['Go to Teams', () => to('/teams')], ['Go to People', () => to('/people')], ['Go to Settings', () => to('/settings')],
+    ['Go to Home', () => to('/')], ['Go to Teams', () => to('/teams')], ['Go to People', () => to('/people')], ['Go to Agents', () => to('/agents')], ['Go to Settings', () => to('/settings')],
   ] as [string, () => void][]).filter(([name]) => name.toLowerCase().includes(q.toLowerCase())).map(([name, run]) => ({ key: name, group: 'Commands', name, detail: '', run }));
   const hits: Item[] = (q ? found.data?.hits ?? [] : []).map((h) => ({
     key: `${h.kind}-${h.id}`, group: GROUP[h.kind], name: h.name, detail: h.detail,

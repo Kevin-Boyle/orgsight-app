@@ -38,6 +38,7 @@ export function Pick({ name, label, hint, className, value, options, onChange }:
   const id = useId();
   return <Wrap id={id} label={label} hint={hint} className={className}><select id={id} name={name} defaultValue={value ?? ''} onChange={(e) => onChange?.(e.target.value)} className={`${box} min-h-10`}>{options.map(([v, t]) => <option key={v} value={v}>{t}</option>)}</select></Wrap>;
 }
+export { box as inputBox };
 export const Pair = ({ children }: { children: ReactNode }) => <div className="grid grid-cols-[repeat(auto-fit,minmax(min(200px,100%),1fr))] gap-3">{children}</div>;
 export const Problem = ({ children }: { children: ReactNode }) => <p role="alert" className="rounded-[8px] bg-risk-chip px-3 py-2 text-risk-text">{children}</p>;
 
