@@ -5,6 +5,7 @@ import { expect, test } from '@playwright/test';
 const SP = '/teams/kestrel-logistics-storage-platform';
 const SCREENS = [
   ['home', '/', 'Your accounts'], ['account', '/accounts/kestrel-logistics', 'Kestrel Logistics'], ['team', SP, 'Storage Platform'], ['person', '/people/priya-raman', 'Priya Raman'],
+  ['accounts', '/accounts', 'Accounts'], ['teams', '/teams', 'Teams'], ['people', '/people', 'People'], ['settings', '/settings', 'Settings'], ['welcome', '/welcome', 'Welcome to Orgsight'],
   ['team-sparse', '/teams/kestrel-logistics-mobile', 'Mobile'], ['account-ungrouped', '/accounts/tessel-energy', 'Tessel Energy'],
 ] as const;
 
@@ -58,7 +59,7 @@ test('links join the four screens', async ({ page }) => {
   await page.getByRole('link', { name: 'Priya Raman' }).first().click(); await h1('Priya Raman');
   await page.getByRole('navigation', { name: 'Breadcrumb' }).getByRole('link', { name: 'Storage Platform' }).click(); await h1('Storage Platform');
   await page.getByRole('navigation', { name: 'Breadcrumb' }).getByRole('link', { name: 'Kestrel Logistics' }).click(); await h1('Kestrel Logistics');
-  await page.getByRole('navigation', { name: 'Breadcrumb' }).getByRole('link', { name: 'Accounts' }).click(); await h1('Your accounts');
+  await page.getByRole('navigation', { name: 'Breadcrumb' }).getByRole('link', { name: 'Accounts' }).click(); await h1('Accounts');
 });
 
 test('loading, error and retry states', async ({ page }) => {
@@ -74,8 +75,8 @@ test('loading, error and retry states', async ({ page }) => {
 
 test('a control that is not built yet says so', async ({ page }) => {
   await page.goto('/');
-  await page.getByRole('button', { name: 'Import CSV' }).click();
-  await expect(page.getByRole('status').filter({ hasText: 'milestone 1' })).toBeVisible();
+  await page.getByRole('button', { name: 'Paste a profile' }).click();
+  await expect(page.getByRole('status').filter({ hasText: 'milestone 2' })).toBeVisible();
 });
 
 test('other addresses of this computer are not answered', async ({ request }) => {

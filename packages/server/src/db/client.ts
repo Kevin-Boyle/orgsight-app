@@ -16,9 +16,11 @@ export function openDb(path = dbPath()) {
   if (path !== ':memory:') chmodSync(path, 0o600);
   sqlite.pragma('journal_mode = WAL');
   sqlite.pragma('foreign_keys = ON');
+  // Overwrite deleted rows, so a deleted person does not linger in the file.
+  sqlite.pragma('secure_delete = ON');
   const db = drizzle(sqlite, { schema });
   migrate(db, { migrationsFolder: join(dirname(fileURLToPath(import.meta.url)), 'migrations') });
   if (path !== ':memory:') for (const s of ['-wal', '-shm']) if (existsSync(path + s)) chmodSync(path + s, 0o600);
-  return Object.assign(db, { sqlite });
+  return Object.assign(db, { sqlite, searchStale: true });
 }
 export type Db = ReturnType<typeof openDb>;

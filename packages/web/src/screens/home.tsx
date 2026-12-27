@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import { CHANGE_TYPE, RELATIONSHIP, type AccountRow, type ChangeRow, type HomeView, type JobRow } from '@orgsight/shared';
+import { useOpen } from '../components/forms.tsx';
 import { DataTable, type Column } from '../components/table.tsx';
 import { Card, CHANGE_TONE, Chip, CoverageBar, Empty, Failed, Later, Loading, Page } from '../components/ui.tsx';
 import { age, clockTime, homeQuery, plural, shortDate } from '../lib.ts';
@@ -11,7 +12,7 @@ const standing = (a: AccountRow) => {
   if (!a.relationships.length) return 'None yet';
   return a.relationships.slice(0, 2).map((r) => `${r.count} ${RELATIONSHIP[r.relationship].toLowerCase()}`).join(', ');
 };
-const columns: Column<AccountRow>[] = [
+export const accountColumns: Column<AccountRow>[] = [
   { key: 'name', head: 'Account', width: '24%', rowHead: true, sort: (a) => a.name, cell: (a) => <Link to="/accounts/$id" params={{ id: a.id }} className="link">{a.name}</Link> },
   { key: 'teams', head: 'Teams', width: '9%', sort: (a) => a.teams, cell: (a) => a.teams },
   { key: 'people', head: 'People', width: '9%', sort: (a) => a.people, cell: (a) => a.people },
@@ -51,6 +52,7 @@ export function Home() {
 }
 
 function HomeBody({ d }: { d: HomeView }) {
+  const open = useOpen();
   const sf = d.salesforce.ready + d.salesforce.conflicts;
   const refreshed = d.lastRefreshAt && ` The weekly refresh ran ${age(d.lastRefreshAt, d.now)}${d.lastRefreshAt.length > 10 ? ` at ${clockTime(d.lastRefreshAt)}` : ''}.`;
   return (
@@ -60,7 +62,7 @@ function HomeBody({ d }: { d: HomeView }) {
           <h1 className="text-[30px] leading-[1.15]">Your accounts</h1>
           <p className="text-muted">{plural(d.counts.accounts, 'account')}, {plural(d.counts.teams, 'team')}, {plural(d.counts.people, 'person', 'people')}.{refreshed}</p>
         </div>
-        <div className="flex gap-2"><Later m={1}>Import CSV</Later><Later m={2}>Paste a profile</Later></div>
+        <div className="flex gap-2"><button type="button" className="btn" onClick={() => open({ kind: 'import' })}>Import CSV</button><Later m={2}>Paste a profile</Later></div>
       </div>
 
       {(d.review.total > 0 || d.oldRelationships.length > 0 || sf > 0) && (
@@ -87,8 +89,8 @@ function HomeBody({ d }: { d: HomeView }) {
         <section aria-label="Accounts" className="card flex min-w-0 flex-[999_1_min(600px,100%)] flex-col overflow-hidden">
           <div className="flex flex-wrap items-center gap-2.5 px-[18px] pt-[18px] pb-3"><h2 className="flex-1 text-[16px]">Accounts</h2><span className="text-caption text-muted">Select a column to sort</span></div>
           {d.accounts.length
-            ? <DataTable label="Accounts table" columns={columns} rows={d.accounts} minWidth={680} initial={{ key: 'change', desc: true }} />
-            : <div className="px-[18px] pb-[18px]"><Empty action={<Later m={1} primary>Add an account</Later>}>Your accounts will appear here.</Empty></div>}
+            ? <DataTable label="Accounts table" columns={accountColumns} rows={d.accounts} minWidth={680} initial={{ key: 'change', desc: true }} />
+            : <div className="px-[18px] pb-[18px]"><Empty action={<button type="button" className="btn btn-primary" onClick={() => open({ kind: 'account' })}>Add an account</button>}>Your accounts will appear here.</Empty></div>}
         </section>
         <aside aria-label="Activity" className="flex min-w-0 flex-[1_1_min(360px,100%)] flex-col gap-[18px]">
           <Card title="Changes this week" aside={<Link to="/changes" className="link text-caption">All changes</Link>}>

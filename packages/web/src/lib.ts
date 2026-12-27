@@ -1,4 +1,5 @@
 import { queryOptions } from '@tanstack/react-query';
+import { accountsView, docView, editsView, importView, optionsView, peopleView, savedView, searchView, settingsView, teamsView, type ImportInput } from '@orgsight/shared';
 import {
   accountView, evidenceView, homeView, personView, shellView, teamView, daysBetween, type AccountView, type HomeView, type PersonView, type TeamView,
 } from '@orgsight/shared';
@@ -6,21 +7,35 @@ import type { ZodType } from 'zod';
 
 export class ApiError extends Error {
   status: number;
-  constructor(status: number, message: string) { super(message); this.status = status; }
+  code: string | undefined;
+  constructor(status: number, message: string, code?: string) { super(message); this.status = status; this.code = code; }
 }
 
-async function get<T>(path: string, schema: ZodType<T>): Promise<T> {
+export type Method = 'GET' | 'POST' | 'PATCH' | 'PUT' | 'DELETE';
+export async function call<T>(method: Method, path: string, schema: ZodType<T>, body?: unknown): Promise<T> {
   let res: Response;
   try {
-    res = await fetch(`/api/v1${path}`);
+    res = await fetch(`/api/v1${path}`, { method, ...(body === undefined ? {} : { headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }) });
   } catch {
     throw new ApiError(0, 'Orgsight is not answering. Start it again in the terminal, then retry.');
   }
-  const body = await res.json().catch(() => null) as { error?: string } | null;
-  if (!res.ok) throw new ApiError(res.status, body?.error ?? 'The app could not read this from its database.');
-  return schema.parse(body);
+  const data = await res.json().catch(() => null) as { error?: string; code?: string } | null;
+  if (!res.ok) throw new ApiError(res.status, data?.error ?? 'The app could not read this from its database.', data?.code);
+  return schema.parse(data);
 }
 
+const get = <T,>(path: string, schema: ZodType<T>) => call('GET', path, schema);
+export const send = (method: Method, path: string, body?: unknown) => call(method, path, savedView, body);
+export const previewImport = (input: ImportInput) => call('POST', '/import/preview', importView, input);
+
+export const accountsQuery = queryOptions({ queryKey: ['accounts'], queryFn: () => get('/accounts', accountsView) });
+export const teamsQuery = queryOptions({ queryKey: ['teams'], queryFn: () => get('/teams', teamsView) });
+export const peopleQuery = queryOptions({ queryKey: ['people'], queryFn: () => get('/people', peopleView) });
+export const optionsQuery = (account?: string) => queryOptions({ queryKey: ['options', account ?? ''], queryFn: () => get(`/options${account ? `?account=${encodeURIComponent(account)}` : ''}`, optionsView) });
+export const searchQuery = (q: string) => queryOptions({ queryKey: ['search', q], queryFn: () => get(`/search?q=${encodeURIComponent(q)}`, searchView) });
+export const settingsQuery = queryOptions({ queryKey: ['settings'], queryFn: () => get('/settings', settingsView) });
+export const editsQuery = queryOptions({ queryKey: ['edits'], queryFn: () => get('/edits', editsView) });
+export const docQuery = (id: string) => queryOptions({ queryKey: ['doc', id], queryFn: () => get(`/docs/${id}`, docView) });
 export const shellQuery = queryOptions({ queryKey: ['shell'], queryFn: () => get('/shell', shellView) });
 export const homeQuery = queryOptions<HomeView>({ queryKey: ['home'], queryFn: () => get('/home', homeView) });
 export const accountQuery = (id: string) => queryOptions<AccountView>({ queryKey: ['account', id], queryFn: () => get(`/accounts/${id}`, accountView) });
@@ -31,9 +46,9 @@ export const evidenceQuery = (id: string) => queryOptions({ queryKey: ['evidence
 // Dates are plain local dates, so they are read from the text and never shifted by a time zone.
 const M = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const month = (d: string) => M[Number(d.slice(5, 7)) - 1];
-export const shortDate = (d: string, now?: string) => `${month(d)} ${Number(d.slice(8, 10))}${now && d.slice(0, 4) !== now.slice(0, 4) ? `, ${d.slice(0, 4)}` : ''}`;
-export const fullDate = (d: string) => `${month(d)} ${Number(d.slice(8, 10))}, ${d.slice(0, 4)}`;
-export const monthYear = (d: string) => `${month(d)} ${d.slice(0, 4)}`;
+export const shortDate = (d: string, now?: string) => (d.length < 8 ? monthYear(d) : `${month(d)} ${Number(d.slice(8, 10))}${now && d.slice(0, 4) !== now.slice(0, 4) ? `, ${d.slice(0, 4)}` : ''}`);
+export const fullDate = (d: string) => (d.length < 8 ? monthYear(d) : `${month(d)} ${Number(d.slice(8, 10))}, ${d.slice(0, 4)}`);
+export const monthYear = (d: string) => (d.length < 7 ? d : `${month(d)} ${d.slice(0, 4)}`);
 export const year = (d: string) => d.slice(0, 4);
 export const clockTime = (d: string) => {
   const h = Number(d.slice(11, 13));

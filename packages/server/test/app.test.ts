@@ -5,17 +5,20 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { accountView, homeView, personView, teamView } from '@orgsight/shared';
 import { buildApp } from '../src/app.ts';
 import { reset } from '../src/db/cli.ts';
-import { openDb, type Db } from '../src/db/client.ts';
+import type { Db } from '../src/db/client.ts';
+import { Store } from '../src/db/store.ts';
+import { inMemory } from '../src/secrets.ts';
 
 const dir = mkdtempSync(join(tmpdir(), 'orgsight-'));
 const file = join(dir, 'test.db');
 const host = '127.0.0.1:4310';
+let store: Store;
 let db: Db;
 let app: Awaited<ReturnType<typeof buildApp>>;
-const get = (url: string, headers: Record<string, string> = {}) => app.inject({ url, headers: { host, ...headers } });
+const get = (url: string, headers: Record<string, string> = {}) => app.inject({ url, headers: { host, cookie: `orgsight_4310=${store.get('session')}`, ...headers } });
 
-beforeAll(async () => { db = openDb(file); reset(db); app = await buildApp(db, { port: 4310 }); });
-afterAll(async () => { await app.close(); db.sqlite.close(); rmSync(dir, { recursive: true }); });
+beforeAll(async () => { store = new Store(file); reset(store); db = store.sample!; app = await buildApp(store, { port: 4310, secrets: inMemory() }); });
+afterAll(async () => { await app.close(); store.close(); rmSync(dir, { recursive: true }); });
 
 describe('sample workspace', () => {
   it('has the counts on the drawn Home screen', async () => {
@@ -54,6 +57,12 @@ describe('security', () => {
     expect(res.statusCode).toBe(403);
     expect(res.body).not.toContain('Kestrel');
   });
+  it('refuses the API without its own cookie, and hands the cookie out with the page only', async () => {
+    expect((await get('/api/v1/home', { cookie: '' })).statusCode).toBe(401);
+    expect((await get('/api/v1/home', { cookie: 'orgsight_4310=guess' })).statusCode).toBe(401);
+    expect((await get('/health', { cookie: '' })).headers['set-cookie']).toBeUndefined();
+    expect((await get('/', { cookie: '' })).headers['set-cookie']).toMatch(/HttpOnly; SameSite=Strict/);
+  });
   it('accepts its own address and origin', async () => expect((await get('/api/v1/home', { origin: `http://${host}` })).statusCode).toBe(200));
   it('keeps the database readable by its owner only', () => expect(statSync(file).mode & 0o777).toBe(0o600));
   it('answers 404 in words for an unknown record', async () => {
@@ -64,9 +73,9 @@ describe('security', () => {
 });
 
 describe('db:reset', () => {
-  it('refuses once the database holds other data, unless forced', () => {
+  it('refuses once the sample was changed, unless forced', () => {
     db.sqlite.prepare("update claim set created_by = 'user' where id = (select id from claim limit 1)").run();
-    expect(() => reset(db)).toThrow(/--force/);
-    expect(() => reset(db, true)).not.toThrow();
+    expect(() => reset(store)).toThrow(/--force/);
+    expect(() => reset(store, true)).not.toThrow();
   });
 });

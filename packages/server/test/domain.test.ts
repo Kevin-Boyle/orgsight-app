@@ -19,7 +19,7 @@ describe('coverage', () => {
 describe('claim ranking', () => {
   const c = (id: string, basis: ClaimRow['basis'], ...dates: string[]): ClaimRow => ({
     id, basis, subjectId: 'x', field: 'f', value: id, createdAt: '2026-01-01',
-    evidence: dates.map((d, i) => ({ docId: `${id}${i}`, source: 'talk', title: '', quote: '', verified: true, publishedAt: d, foundAt: d })),
+    evidence: dates.map((d, i) => ({ docId: `${id}${i}`, source: 'talk', title: '', quote: '', verified: true, publishedAt: d, foundAt: d, savedPage: true })),
   });
   it('puts entered first, then stated, then more sources, then newer', () => {
     const order = rankClaims([c('inferred', 'inferred', '2026-12-01', '2026-12-01', '2026-12-01'), c('old', 'stated', '2026-01-01'), c('new', 'stated', '2026-06-01'), c('two', 'stated', '2025-01-01', '2025-02-01'), c('mine', 'entered')]);

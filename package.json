@@ -16,7 +16,8 @@
     "db:generate": "drizzle-kit generate --config packages/server/drizzle.config.ts",
     "db:migrate": "node packages/server/src/db/cli.ts migrate",
     "db:seed": "node packages/server/src/db/cli.ts seed",
-    "db:reset": "node packages/server/src/db/cli.ts reset"
+    "db:reset": "node packages/server/src/db/cli.ts reset",
+    "db:restore": "node scripts/restore.mjs"
   },
   "devDependencies": {
     "@axe-core/playwright": "4.14.1",

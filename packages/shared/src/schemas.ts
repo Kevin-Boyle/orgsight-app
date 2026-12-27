@@ -17,6 +17,8 @@ export const idParams = z.object({ id: z.string().min(1).max(80).regex(/^[a-z0-9
 
 export const shellView = z.object({
   isSample: z.boolean(),
+  /** True until the user has chosen a workspace on the Welcome page. */
+  welcome: z.boolean(), hasSample: z.boolean(),
   now: date,
   reviewCount: z.number(),
   jobsRunning: z.number(),
@@ -59,6 +61,13 @@ export const homeView = z.object({
 });
 export type HomeView = z.infer<typeof homeView>;
 
+export const noteRow = z.object({ id: z.string(), at: date, body: z.string() });
+export const personRow = z.object({
+  id: z.string(), name: z.string(), title: z.string().nullable(), current: z.boolean(), since: date.nullable(),
+  accountId: z.string(), accountName: z.string(), teamId: z.string().nullable(), teamName: z.string().nullable(),
+});
+export type PersonRow = z.infer<typeof personRow>;
+
 const leadLabel = z.object({ name: z.string(), confirmed: z.boolean() }).nullable();
 
 export const teamCard = z.object({
@@ -77,17 +86,18 @@ export const accountView = z.object({
   counts: z.object({ teams: z.number(), people: z.number() }),
   leader: z.object({ id: z.string(), name: z.string(), title: z.string(), note: z.string(), fact: factRef }).nullable(),
   groups: z.array(z.object({
-    id: z.string().nullable(), name: z.string(), caption: z.string().nullable(), fact: factRef.nullable(), teams: z.array(teamCard),
+    id: z.string().nullable(), name: z.string(), leaderId: z.string().nullable(), caption: z.string().nullable(), fact: factRef.nullable(), teams: z.array(teamCard),
   })),
   facts: z.array(z.object({ label: z.string(), value: z.string(), fact: factRef })),
   tools: z.array(z.object({ name: z.string(), teams: z.number(), replacing: z.number() })),
   next: z.object({ text: z.string(), action: z.string() }).nullable(),
+  people: z.array(z.lazy(() => personRow)),
 });
 export type AccountView = z.infer<typeof accountView>;
 
 export const evidenceItem = z.object({
   quote: z.string(), verified: z.boolean(), sourceKind: z.string(), sourceTitle: z.string(),
-  publishedAt: date.nullable(), foundAt: date,
+  publishedAt: date.nullable(), foundAt: date, docId: z.string(), savedPage: z.boolean(),
 });
 export const evidenceView = z.object({
   claimId: z.string(), basis, items: z.array(evidenceItem), enteredAt: date.nullable(),
@@ -108,13 +118,15 @@ export const teamView = z.object({
   coverage: z.array(z.object({ part: z.enum(COVERAGE_PARTS), met: z.boolean() })),
   relationship: z.object({
     relationship: keys(RELATIONSHIP), sentiment: keys(SENTIMENT), openness: keys(OPENNESS),
-    lastContactAt: date.nullable(), contact: z.string().nullable(), note: z.string().nullable(),
+    lastContactAt: date.nullable(), contact: z.string().nullable(), contactId: z.string().nullable(), note: z.string().nullable(),
     enteredAt: date, old: z.boolean(),
   }).nullable(),
+  relationshipHistory: z.array(z.object({ id: z.string(), enteredAt: date, relationship: keys(RELATIONSHIP), sentiment: keys(SENTIMENT), openness: keys(OPENNESS), note: z.string().nullable() })),
+  notes: z.array(z.lazy(() => noteRow)),
   summary: z.object({ text: z.string(), sources: z.number(), fact: factRef }).nullable(),
   responsibilities: z.array(z.object({ text: z.string(), sources: z.number(), fact: factRef })),
   priorities: z.array(z.object({ text: z.string(), meta: z.string(), fact: factRef, evidence: evidenceView })),
-  tools: z.array(z.object({ name: z.string(), use: keys(TOOL_USE), evidence: z.string(), lastSeenAt: date.nullable(), claimId: z.string().nullable() })),
+  tools: z.array(z.object({ id: z.string(), basis, name: z.string(), use: keys(TOOL_USE), evidence: z.string(), lastSeenAt: date.nullable(), claimId: z.string().nullable() })),
   toolsTotal: z.number(),
   published: z.array(z.object({ id: z.string(), type: keys(WORK_TYPE), title: z.string(), meta: z.string() })),
   publishedCounts: z.string(),
@@ -131,7 +143,7 @@ export type TeamView = z.infer<typeof teamView>;
 
 export const personView = z.object({
   now: date,
-  id: z.string(), name: z.string(), title: z.string().nullable(), location: z.string().nullable(), current: z.boolean(),
+  id: z.string(), name: z.string(), title: z.string().nullable(), plainTitle: z.string().nullable(), location: z.string().nullable(), current: z.boolean(), startDate: date.nullable(),
   identity: z.enum(['confirmed', 'needs_review', 'entered']), lastCheckedAt: date.nullable(),
   account: z.object({ id: z.string(), name: z.string() }),
   team: z.object({ id: z.string(), name: z.string() }).nullable(),
@@ -143,8 +155,46 @@ export const personView = z.object({
   })),
   work: z.array(z.object({ id: z.string(), type: keys(WORK_TYPE), title: z.string(), meta: z.string() })),
   publishesMost: z.string().nullable(),
-  notes: z.array(z.object({ id: z.string(), at: date, body: z.string() })),
+  notes: z.array(z.lazy(() => noteRow)),
   match: z.object({ score: z.number(), signals: z.array(z.object({ label: z.string(), weight: z.number() })) }).nullable(),
-  links: z.array(z.object({ id: z.string(), kind: z.string(), how: z.string(), fact: factRef })),
+  links: z.array(z.object({ id: z.string(), kind: z.string(), url: z.string().nullable(), how: z.string(), fact: factRef })),
 });
 export type PersonView = z.infer<typeof personView>;
+
+export const accountsView = z.object({ now: date, accounts: z.array(accountRow) });
+export const teamRow = teamCard.extend({ accountId: z.string(), accountName: z.string() });
+export type TeamRow = z.infer<typeof teamRow>;
+export const teamsView = z.object({ now: date, teams: z.array(teamRow) });
+export const peopleView = z.object({ now: date, people: z.array(personRow) });
+
+/** Names for the choices in forms. */
+export const optionsView = z.object({
+  accounts: z.array(z.object({ id: z.string(), name: z.string() })), functions: z.array(z.string()), tools: z.array(z.string()),
+  groups: z.array(z.object({ id: z.string(), name: z.string() })), teams: z.array(z.object({ id: z.string(), name: z.string() })), people: z.array(z.object({ id: z.string(), name: z.string(), title: z.string().nullable() })),
+});
+
+export const docView = z.object({ id: z.string(), title: z.string(), sourceKind: z.string(), url: z.string().nullable(), fetchedAt: date, publishedAt: date.nullable(), text: z.string().nullable() });
+export const searchHit = z.object({ kind: z.enum(['account', 'team', 'person', 'tool']), id: z.string(), name: z.string(), detail: z.string() });
+export type SearchHit = z.infer<typeof searchHit>;
+export const searchView = z.object({ hits: z.array(searchHit) });
+
+/** What every change answers with. editId is what Undo needs. */
+export const savedView = z.object({ message: z.string(), editId: z.string().nullable(), id: z.string().nullable(), switched: z.boolean() });
+export type SavedView = z.infer<typeof savedView>;
+export const editsView = z.object({ edits: z.array(z.object({ id: z.string(), label: z.string(), at: date, undoneAt: date.nullable() })) });
+
+export const importView = z.object({
+  header: z.array(z.string()), mapping: z.record(z.string(), z.number()), examples: z.array(z.array(z.string())), rowCount: z.number(), missing: z.array(z.string()),
+  preview: z.object({
+    counts: z.object({ new: z.number(), changed: z.number(), same: z.number(), skipped: z.number() }), made: z.object({ accounts: z.number(), teams: z.number(), people: z.number() }), keptYours: z.number(),
+    rows: z.array(z.object({ line: z.number(), name: z.string(), action: z.enum(['new', 'changed', 'same', 'skipped']), detail: z.string() })),
+  }).nullable(),
+});
+export type ImportView = z.infer<typeof importView>;
+
+export const settingsView = z.object({
+  monthlyCapUsd: z.number(), excludedRegions: z.array(z.string()), hasClaudeKey: z.boolean(), retentionDays: z.number(), dataFile: z.string(),
+  workspace: z.enum(['own', 'sample']), hasSample: z.boolean(), own: z.object({ accounts: z.number(), teams: z.number(), people: z.number() }),
+  backups: z.array(z.object({ name: z.string(), at: date, sizeKb: z.number() })), backupFolder: z.string(),
+});
+export type SettingsView = z.infer<typeof settingsView>;

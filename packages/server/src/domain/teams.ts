@@ -1,4 +1,5 @@
 import { COVERAGE_PARTS, coverage, daysBetween, RELATIONSHIP_OLD_AFTER_DAYS, type CoveragePart } from '@orgsight/shared';
+import { sql } from 'drizzle-orm';
 import type { Db } from '../db/client.ts';
 import * as s from '../db/schema.ts';
 import { every, loadClaims, newestSourceDate, winner, type ClaimRow } from './facts.ts';
@@ -13,6 +14,8 @@ export interface TeamFacts {
   coverage: Record<CoveragePart, boolean>; coveragePct: number; relationshipOld: boolean;
 }
 
+/** An entry of "nobody" or "none" does not count as known. */
+const basisIf = (c: ClaimRow | undefined) => (c && c.value !== null ? c.basis : null);
 const groupBy = <T>(rows: T[], key: (r: T) => string) => {
   const m = new Map<string, T[]>();
   for (const r of rows) { const k = key(r); const l = m.get(k); if (l) l.push(r); else m.set(k, [r]); }
@@ -22,7 +25,7 @@ const groupBy = <T>(rows: T[], key: (r: T) => string) => {
 /** The newest relationship entry per account or team. */
 export function latestRelationships(db: Db, type: 'account' | 'team') {
   const out = new Map<string, Entry>();
-  for (const e of db.select().from(s.relationshipEntry).orderBy(s.relationshipEntry.enteredAt).all()) if (e.subjectType === type) out.set(e.subjectId, e);
+  for (const e of db.select().from(s.relationshipEntry).orderBy(s.relationshipEntry.enteredAt, sql`rowid`).all()) if (e.subjectType === type) out.set(e.subjectId, e);
   return out;
 }
 
@@ -38,9 +41,9 @@ export function loadTeams(db: Db, now: string, accountId?: string): TeamFacts[] 
     const current = all.filter((m) => m.current);
     const relationship = relationships.get(team.id);
     const met = coverage({
-      hasSummary: !!winner(c, 'summary'), responsibilities: every(c, 'responsibility').length,
-      priorityDates: every(c, 'priority').map(newestSourceDate), tools: tools.get(team.id)?.length ?? 0, currentMembers: current.length,
-      leadBasis: winner(c, 'lead')?.basis ?? null, parentBasis: winner(c, 'parent')?.basis ?? null, relationshipEnteredAt: relationship?.enteredAt ?? null,
+      hasSummary: !!winner(c, 'summary')?.value, responsibilities: every(c, 'responsibility').length,
+      priorityDates: every(c, 'priority').map((p) => (p.basis === 'entered' ? p.createdAt : newestSourceDate(p))), tools: tools.get(team.id)?.length ?? 0, currentMembers: current.length,
+      leadBasis: basisIf(winner(c, 'lead')), parentBasis: basisIf(winner(c, 'parent')), relationshipEnteredAt: relationship?.enteredAt ?? null,
     }, now);
     return {
       team, claims: c, members: current, past: all.filter((m) => !m.current), tools: tools.get(team.id) ?? [], relationship,

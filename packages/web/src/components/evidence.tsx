@@ -3,14 +3,17 @@ import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import type { EvidenceView, FactRef } from '@orgsight/shared';
 import { evidenceQuery, fullDate, plural } from '../lib.ts';
-import { BASIS_WORD, Later, Mark } from './ui.tsx';
+import { useOpen } from './forms.tsx';
+import { useSave } from './save.tsx';
+import { BASIS_WORD, Mark } from './ui.tsx';
 
 /** The quotes behind one fact, where they came from, and whether they were found in the saved page. */
 export function EvidencePanel({ data, all = false }: { data: EvidenceView; all?: boolean }) {
   const [open, setOpen] = useState(all);
-  const { items } = data;
+  const { items } = data, { act, busy } = useSave(), show = useOpen();
+  const to = (what: 'confirm' | 'reject' | 'remove') => () => void act('POST', `/claims/${data.claimId}/${what}`);
   if (!items.length) {
-    return <div className="flex flex-col gap-1.5"><span className="label">{BASIS_WORD[data.basis]}</span><p className="text-ink-2">You entered this. It has no outside source, and research never overwrites it.</p></div>;
+    return <div className="flex flex-col gap-1.5"><span className="label">{BASIS_WORD[data.basis]}</span><p className="text-ink-2">You entered this. It has no outside source, and research never overwrites it.</p><button type="button" disabled={busy} className="btn self-start" onClick={to('remove')}>Remove my entry</button></div>;
   }
   const verified = items.every((i) => i.verified);
   const shown = open ? items : items.slice(0, 1);
@@ -35,7 +38,10 @@ export function EvidencePanel({ data, all = false }: { data: EvidenceView; all?:
           {open ? 'Show the first source only' : `Show ${plural(items.length - 1, 'more source')}`}
         </button>
       )}
-      <div className="flex flex-wrap gap-2"><Later m={2}>Open saved page</Later><Later m={2}>Confirm</Later><Later m={2}>Mark wrong</Later></div>
+      <div className="flex flex-wrap gap-2">
+        {shown[0]!.savedPage && <button type="button" className="btn" onClick={() => show({ kind: 'doc', id: shown[0]!.docId, quote: shown[0]!.quote })}>Open saved page</button>}
+        <button type="button" disabled={busy} className="btn" onClick={to('confirm')}>Confirm</button><button type="button" disabled={busy} className="btn" onClick={to('reject')}>Mark wrong</button>
+      </div>
     </div>
   );
 }

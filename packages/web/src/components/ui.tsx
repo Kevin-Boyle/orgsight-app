@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import type { Basis, ChangeType, Relationship, TeamStatus, ToolUse, WorkType } from '@orgsight/shared';
-import { ApiError } from '../lib.ts';
+import { ApiError, fullDate } from '../lib.ts';
 
 // ------------------------------------------------------------- marker
 export const BASIS_WORD: Record<Basis, string> = { stated: 'Stated', inferred: 'Inferred', entered: 'Entered by you' };
@@ -41,6 +41,13 @@ export const CoverageBar = ({ pct, width = 90, label = false }: { pct: number; w
 );
 
 // -------------------------------------------------------------- cards
+export const Notes = ({ notes, name, add, remove }: { notes: { id: string; at: string; body: string }[]; name: string; add: () => void; remove: (id: string) => void }) => (
+  <section aria-label="Your notes" className="card flex flex-col gap-2.5 p-[18px]">
+    <div className="flex items-center gap-2.5"><Mark basis="entered" /><h2 className="flex-1 text-[16px]">Your notes</h2><button type="button" className="btn" onClick={add}>Add note</button></div>
+    {notes.map((n) => <div key={n.id} className="rounded-[10px] border border-accent-border bg-accent-wash px-3.5 py-3"><div className="flex items-center gap-2 text-caption text-ink-2"><span className="flex-1">{fullDate(n.at)}</span><button type="button" aria-label={`Delete the note from ${fullDate(n.at)}`} className="link min-h-6" onClick={() => remove(n.id)}>Delete</button></div><p className="break-words whitespace-pre-wrap">{n.body}</p></div>)}
+    {!notes.length && <p className="text-ink-2">You have no notes on {name} yet.</p>}
+  </section>
+);
 export const Card = ({ title, aside, children, className = '' }: { title: string; aside?: ReactNode; children: ReactNode; className?: string }) => (
   <section aria-label={title} className={`card flex flex-col p-[18px] ${className}`}>
     <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 pb-2">
@@ -61,21 +68,23 @@ export const Avatar = ({ text, tone = 'accent', large = false }: { text: string;
 );
 
 // ------------------------------------- controls that arrive later on
-const Notice = createContext<(text: string) => void>(() => {});
+type Tell = (text: string, undo?: () => void) => void;
+const Notice = createContext<Tell>(() => {});
+export const useNotice = () => useContext(Notice);
 export function NoticeProvider({ children }: { children: ReactNode }) {
-  const [text, setText] = useState<string | null>(null);
+  const [text, setText] = useState<{ text: string; undo?: () => void } | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
-  const show = useCallback((t: string) => {
-    setText(t);
+  const show = useCallback<Tell>((t, undo) => {
+    setText({ text: t, ...(undo ? { undo } : {}) });
     clearTimeout(timer.current);
-    timer.current = setTimeout(() => setText(null), 6000);
+    timer.current = setTimeout(() => setText(null), undo ? 10_000 : 6000);
   }, []);
   useEffect(() => () => clearTimeout(timer.current), []);
   return (
     <Notice.Provider value={show}>
       {children}
       <div role="status" className="pointer-events-none fixed inset-x-4 bottom-5 z-50 flex justify-center">
-        {text && <div className="pointer-events-auto rounded-[10px] bg-ink px-4 py-2.5 text-control text-white">{text}</div>}
+        {text && <div className="on-rail pointer-events-auto flex items-center gap-3 rounded-[10px] bg-ink py-1.5 pr-1.5 pl-4 text-control text-white"><span className="py-1">{text.text}</span>{text.undo ? <button type="button" className="min-h-9 rounded-[7px] px-3 font-semibold text-rail-accent hover:bg-rail-active" onClick={() => { const { undo } = text; setText(null); undo!(); }}>Undo</button> : <span className="w-2" />}</div>}
       </div>
     </Notice.Provider>
   );
@@ -83,7 +92,7 @@ export function NoticeProvider({ children }: { children: ReactNode }) {
 const MILESTONE: Record<number, string> = {
   1: 'Your own data', 2: 'Paste, extraction and review', 3: 'Public team sources', 4: 'Changes and refresh', 5: 'Person research', 6: 'Briefs, Ask and API', 7: 'Salesforce',
 };
-export const laterText = (what: string, m: number) => `${what} is not in this first build. It comes with milestone ${m}: ${MILESTONE[m]}.`;
+export const laterText = (what: string, m: number) => `${what} is not built yet. It comes with milestone ${m}: ${MILESTONE[m]}.`;
 /** A control from the design whose feature is not built yet. It says so when used. */
 export function Later({ m, what, primary, danger, className = '', children }: { m: number; what?: string; primary?: boolean; danger?: boolean; className?: string; children: string }) {
   const notify = useContext(Notice);

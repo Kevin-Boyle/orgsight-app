@@ -1,7 +1,9 @@
 import { useQuery } from '@tanstack/react-query';
-import { Link, Outlet, useRouterState } from '@tanstack/react-router';
+import { Link, Navigate, Outlet, useNavigate, useRouterState } from '@tanstack/react-router';
+import { useEffect, useRef } from 'react';
 import { plural, shellQuery } from '../lib.ts';
-import { BASIS_WORD, Later, Mark, NoticeProvider } from './ui.tsx';
+import { ActionsProvider, useOpen } from './forms.tsx';
+import { BASIS_WORD, laterText, Mark, NoticeProvider, useNotice } from './ui.tsx';
 
 const ICON = {
   home: 'M2.5 7.5L8 2.5l5.5 5v6h-4v-4h-3v4h-4z', accounts: 'M2.5 13.5v-9h5v9M7.5 13.5v-6h6v6M1.5 13.5h13M4.5 7h1M4.5 9.5h1M10 10h1',
@@ -44,8 +46,8 @@ function Rail() {
         {data && (
           <div className="flex flex-col gap-2 rounded-[9px] bg-rail-card px-2.5 py-3 rail:mt-auto">
             <div className="flex justify-between gap-2 text-chip"><span>Spend, {new Date(`${data.now}Z`).toLocaleString('en-US', { month: 'long', timeZone: 'UTC' })}</span><span className="font-semibold text-white">${data.spend.used.toFixed(2)}</span></div>
-            <div aria-hidden className="h-[5px] rounded-[3px] bg-rail-track"><div className="h-[5px] rounded-[3px] bg-rail-accent" style={{ width: `${Math.min(100, (data.spend.used / data.spend.cap) * 100)}%` }} /></div>
-            <div className="text-label text-rail-caption">Cap ${data.spend.cap}. {plural(data.jobsRunning, 'job')} running.</div>
+            <div aria-hidden className="h-[5px] rounded-[3px] bg-rail-track"><div className="h-[5px] rounded-[3px] bg-rail-accent" style={{ width: `${Math.min(100, data.spend.cap ? (data.spend.used / data.spend.cap) * 100 : 0)}%` }} /></div>
+            <div className="text-label text-rail-caption">{data.spend.cap ? `Cap $${data.spend.cap}.` : 'No cap set, so nothing can be spent.'} {plural(data.jobsRunning, 'job')} running.</div>
           </div>
         )}
       </nav>
@@ -54,30 +56,60 @@ function Rail() {
 }
 
 function TopBar() {
-  const { data } = useQuery(shellQuery);
+  const { data } = useQuery(shellQuery), open = useOpen();
   return (
     <header className="flex flex-wrap items-center gap-3 border-b border-line bg-surface px-4 py-3 rail:px-7">
-      <label className="flex min-h-[38px] max-w-[560px] flex-[1_1_min(320px,100%)] items-center gap-2 rounded-[9px] border border-line-strong bg-field px-3 text-muted">
+      <button type="button" aria-keyshortcuts="Meta+K Control+K" onClick={() => open({ kind: 'palette' })} className="flex min-h-[38px] max-w-[560px] flex-[1_1_min(320px,100%)] items-center gap-2 rounded-[9px] border border-line-strong bg-field px-3 text-muted">
         <svg aria-hidden width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round"><circle cx="7" cy="7" r="4.5" /><path d="M10.5 10.5L14 14" /></svg>
-        <input disabled aria-label="Search, not available in this first build" placeholder="Search accounts, teams, people, tools" title="Search comes with milestone 1" className="min-w-0 flex-1 bg-transparent placeholder:text-muted" />
+        <span className="min-w-0 flex-1 truncate text-left">Search accounts, teams, people, tools</span>
         <kbd aria-hidden className="rounded-[5px] border border-line-strong bg-surface px-1.5 py-0.5 font-sans text-label">⌘K</kbd>
-      </label>
+      </button>
       <div className="flex-1" />
-      {data?.isSample && <span className="rounded-[12px] border border-line-strong px-2.5 py-0.5 text-chip font-semibold text-ink-2" title={`Invented sample data, frozen at ${data.now.slice(0, 10)}`}>Sample data</span>}
+      {data?.isSample && <Link to="/welcome" className="relative rounded-[12px] border border-line-strong px-2.5 py-0.5 text-chip font-semibold text-ink-2 hover:border-accent hover:text-accent" title={`Invented sample data, frozen at ${data.now.slice(0, 10)}. Select to switch to your own.`}>Sample data</Link>}
       <div className="flex items-center gap-3.5 text-caption text-muted">
         {(['stated', 'inferred', 'entered'] as const).map((b) => <span key={b} className="flex items-center gap-1.5 whitespace-nowrap"><Mark basis={b} silent />{BASIS_WORD[b]}</span>)}
       </div>
-      <Later m={1} primary>Add account or person</Later>
+      <button type="button" className="btn btn-primary" onClick={() => open({ kind: 'choose' })}>Add account or person</button>
     </header>
   );
 }
 
+const GO: Record<string, string> = { h: '/', a: '/accounts', t: '/teams', p: '/people', r: '/review' };
+function Shortcuts() {
+  const open = useOpen(), go = useNavigate(), tell = useNotice(), g = useRef(0);
+  useEffect(() => {
+    const on = (e: KeyboardEvent) => {
+      const key = e.key.toLowerCase(), command = e.metaKey || e.ctrlKey;
+      if (command && !e.altKey && !e.shiftKey && key === 'k') { e.preventDefault(); open({ kind: 'palette' }); return; }
+      if (command && e.shiftKey && key === 'v') { e.preventDefault(); tell(laterText('Pasting a profile', 2)); return; }
+      const t = e.target as HTMLElement;
+      if (command || e.altKey || t.closest('input, textarea, select, [contenteditable], [role=dialog]')) return;
+      if (key === 'g') { g.current = Date.now(); return; }
+      const to = GO[key];
+      if (to && Date.now() - g.current < 1200) { e.preventDefault(); void go({ to }); }
+      g.current = 0;
+    };
+    window.addEventListener('keydown', on);
+    return () => window.removeEventListener('keydown', on);
+  }, [open, go, tell]);
+  return null;
+}
+
+/** The first run starts on the Welcome page. */
+function Body() {
+  const { data } = useQuery(shellQuery), path = useRouterState({ select: (s) => s.location.pathname });
+  return data?.welcome && path !== '/welcome' && path !== '/settings' ? <Navigate to="/welcome" replace /> : <Outlet />;
+}
+
 export const Shell = () => (
   <NoticeProvider>
+   <ActionsProvider>
+    <Shortcuts />
     <a href="#content" className="sr-only focus:not-sr-only focus:absolute focus:z-50 focus:bg-surface focus:p-3">Skip to content</a>
     <div className="flex min-h-screen flex-col bg-ground rail:flex-row">
       <Rail />
-      <div className="flex min-w-0 flex-1 flex-col"><TopBar /><main id="content" tabIndex={-1} className="outline-none"><Outlet /></main></div>
+      <div className="flex min-w-0 flex-1 flex-col"><TopBar /><main id="content" tabIndex={-1} className="outline-none"><Body /></main></div>
     </div>
+   </ActionsProvider>
   </NoticeProvider>
 );

@@ -2,7 +2,9 @@ import { useQuery } from '@tanstack/react-query';
 import { getRouteApi, Link } from '@tanstack/react-router';
 import { MATCH_ACCEPT_AT, WORK_TYPE, type PersonView } from '@orgsight/shared';
 import { FactMarker } from '../components/evidence.tsx';
-import { Avatar, Card, Chip, Columns, Empty, Failed, Later, Loading, Mark, Page, Row, WORK_TONE } from '../components/ui.tsx';
+import { useOpen } from '../components/forms.tsx';
+import { useSave } from '../components/save.tsx';
+import { Avatar, Card, Chip, Columns, Empty, Failed, Later, Loading, Notes, Page, Row, WORK_TONE } from '../components/ui.tsx';
 import { fullDate, initials, personQuery, shortDate, year } from '../lib.ts';
 
 const route = getRouteApi('/people/$id');
@@ -34,7 +36,8 @@ const RoleTimeline = ({ roles }: { roles: PersonView['roles'] }) => (
 );
 
 function PersonBody({ d }: { d: PersonView }) {
-  const [tone, identity] = IDENTITY[d.identity];
+  const [tone, identity] = IDENTITY[d.identity], open = useOpen(), { act } = useSave();
+  const addNote = () => open({ kind: 'note', subjectType: 'person', subjectId: d.id, name: d.name });
   return (
     <Page>
       <div className="flex flex-col gap-3.5">
@@ -49,7 +52,7 @@ function PersonBody({ d }: { d: PersonView }) {
               {d.leadOf && <Chip tone={d.leadOf.confirmed ? 'green' : 'amber'}>{`${d.leadOf.confirmed ? 'Lead' : 'Likely lead'}, ${d.leadOf.name}`}</Chip>}{!d.current && <Chip tone="grey">{`Left ${d.account.name}`}</Chip>}</div>
             <div className="flex flex-wrap gap-x-4 gap-y-1.5 text-control text-muted">{d.title && <span>{d.title}</span>}<span>{d.account.name}</span>{d.location && <span>{d.location}</span>}{d.lastCheckedAt && <span title={fullDate(d.lastCheckedAt)}>Last checked {shortDate(d.lastCheckedAt, d.now)}</span>}</div>
           </div>
-          <div className="flex flex-wrap gap-2"><Later m={2}>Paste profile text</Later><Later m={1}>Add note</Later><Later m={5} primary>Research public work</Later></div>
+          <div className="flex flex-wrap gap-2"><Later m={2}>Paste profile text</Later><button type="button" className="btn" onClick={() => open({ kind: 'person', edit: d })}>Edit</button><Later m={5} primary>Research public work</Later></div>
         </div>
       </div>
       <Columns
@@ -62,11 +65,7 @@ function PersonBody({ d }: { d: PersonView }) {
               {d.work.map((w) => <Row key={w.id} className="!items-start !gap-3 !py-2.5"><div className="w-[76px] flex-none"><Chip tone={WORK_TONE[w.type]}>{WORK_TYPE[w.type]}</Chip></div><div className="flex min-w-0 flex-1 flex-col gap-0.5"><span className="font-semibold break-words">{w.title}</span><span className="text-caption text-muted">{w.meta}</span></div></Row>)}
               {!d.work.length && <Empty action={<Later m={5}>Research public work</Later>}>Talks, articles, code and podcasts will appear here.</Empty>}
             </Card>
-            <section aria-label="Your notes" className="card flex flex-col gap-2.5 p-[18px]">
-              <div className="flex items-center gap-2.5"><Mark basis="entered" /><h2 className="flex-1 text-[16px]">Your notes</h2><Later m={1}>Add note</Later></div>
-              {d.notes.map((n) => <div key={n.id} className="rounded-[10px] border border-accent-border bg-accent-wash px-3.5 py-3"><div className="text-caption text-muted">{fullDate(n.at)}</div><p>{n.body}</p></div>)}
-              {!d.notes.length && <p className="text-ink-2">You have no notes on {d.name} yet.</p>}
-            </section>
+            <Notes notes={d.notes} name={d.name} add={addNote} remove={(id) => void act('DELETE', `/notes/${id}`)} />
           </>
         }
         side={
@@ -80,11 +79,11 @@ function PersonBody({ d }: { d: PersonView }) {
                 </>
               ) : <Empty>Only one record mentions {d.name}, so nothing had to be matched.</Empty>}
             </Card>
-            <Card title="Profile links">
-              {d.links.map((l) => <Row key={l.id}><FactMarker fact={l.fact} about={`the ${l.kind} link`} /><span className="w-[92px] flex-none font-semibold">{l.kind}</span><span className="min-w-0 flex-1 text-caption text-muted">{l.how}</span></Row>)}
+            <Card title="Profile links" aside={<button type="button" className="link min-h-6 text-caption" onClick={() => open({ kind: 'link', personId: d.id })}>Add a link</button>}>
+              {d.links.map((l) => <Row key={l.id}><FactMarker fact={l.fact} about={`the ${l.kind} link`} />{l.url && /^https?:/i.test(l.url) ? <a href={l.url} target="_blank" rel="noreferrer" className="link w-[92px] flex-none font-semibold">{l.kind}</a> : <span className="w-[92px] flex-none font-semibold">{l.kind}</span>}<span className="min-w-0 flex-1 text-caption text-muted">{l.how}</span></Row>)}
               {!d.links.length && <Empty>No profile links are known yet.</Empty>}
             </Card>
-            <Card title="Privacy" className="gap-1.5"><p className="pb-1 text-control text-ink-2">Professional details only. Saved page text is deleted 90 days after it was fetched.</p><div className="flex flex-wrap gap-2"><Later m={1}>Export everything held</Later><Later m={1} danger>Delete this person</Later></div></Card>
+            <Card title="Privacy" className="gap-1.5"><p className="pb-1 text-control text-ink-2">Professional details only. Saved page text is deleted 90 days after it was fetched.</p><div className="flex flex-wrap gap-2"><a className="btn" href={`/api/v1/people/${d.id}/export`} download>Export everything held</a><button type="button" className="btn btn-danger" onClick={() => open({ kind: 'delete', what: 'person', id: d.id, name: d.name, leaveTo: d.team ? `/teams/${d.team.id}` : `/accounts/${d.account.id}`, detail: 'This removes every fact, note and link held about them, everywhere in the app. It cannot be undone. A coded marker stays, so that research and imports do not add them again.' })}>Delete this person</button></div></Card>
           </>
         }
       />

@@ -2,8 +2,8 @@ import { useState, type ReactNode } from 'react';
 
 export interface Column<T> { key: string; head: string; width: string; cell: (row: T) => ReactNode; sort?: (row: T) => string | number; rowHead?: boolean }
 
-export function DataTable<T extends { id: string }>({ label, columns, rows, minWidth, initial }: {
-  label: string; columns: Column<T>[]; rows: T[]; minWidth: number; initial?: { key: string; desc: boolean };
+export function DataTable<T extends { id: string }>({ label, columns, rows, minWidth, initial, limit = Infinity }: {
+  label: string; columns: Column<T>[]; rows: T[]; minWidth: number; limit?: number; initial?: { key: string; desc: boolean };
 }) {
   const [sort, setSort] = useState(initial);
   const by = columns.find((c) => c.key === sort?.key)?.sort;
@@ -32,7 +32,7 @@ export function DataTable<T extends { id: string }>({ label, columns, rows, minW
           </tr>
         </thead>
         <tbody>
-          {sorted.map((r) => (
+          {sorted.slice(0, limit).map((r) => (
             <tr key={r.id} className="group hover:bg-thead">
               {columns.map((c) => c.rowHead
                 ? <th key={c.key} scope="row" className={`${cell} font-semibold`}>{c.cell(r)}</th>

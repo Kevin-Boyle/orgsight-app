@@ -1,17 +1,23 @@
 import { DEFAULT_PORT } from '@orgsight/shared';
 import { buildApp } from './app.ts';
-import { reset } from './db/cli.ts';
-import { openDb } from './db/client.ts';
+import { backUpDaily } from './backup.ts';
+import { Store } from './db/store.ts';
+import { clearOldHistory } from './domain/edit.ts';
+import { inMemory, keychain } from './secrets.ts';
 
 const port = Number(process.env.ORGSIGHT_PORT ?? DEFAULT_PORT);
-const db = openDb();
-// First run: nothing there yet, so load the sample workspace.
-if (!(db.sqlite.prepare('select count(*) n from workspace').get() as { n: number }).n) reset(db);
+const store = new Store();
+clearOldHistory(store.own);
+if (store.sample) clearOldHistory(store.sample);
 
-const app = await buildApp(db, { port });
+const secrets = process.env.ORGSIGHT_SECRETS === 'memory' ? inMemory() : keychain();
+const app = await buildApp(store, {
+  port, noSession: process.env.ORGSIGHT_DEV === '1', secrets,
+});
 await app.listen({ host: '127.0.0.1', port });
 console.log(`Orgsight is running at http://127.0.0.1:${port}`);
+backUpDaily(store, secrets).catch((e) => console.error('The daily backup did not run.', e));
 
 for (const signal of ['SIGINT', 'SIGTERM'] as const) {
-  process.once(signal, async () => { await app.close(); db.sqlite.close(); process.exit(0); });
+  process.once(signal, async () => { await app.close(); store.close(); process.exit(0); });
 }

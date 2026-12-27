@@ -1,6 +1,6 @@
 # Orgsight
 
-A local app for seeing the teams inside your accounts: what they work on, who is in them and where you stand. This is milestone 0: the app shell and four screens (Home, Account, Team, Person) on invented sample data. It reads only. Nothing here comes from a real company or person.
+A local app for seeing the teams inside your accounts: what they work on, who is in them and where you stand. Milestone 1 is done: you can add, change, import and find your own accounts, teams and people. Nothing is fetched from the internet yet.
 
 ## Run it
 
@@ -17,7 +17,13 @@ The app is at http://127.0.0.1:4310. Only this Mac can reach it. It does not sta
 
 ## Data
 
-The database is `~/Library/Application Support/Orgsight/orgsight.db`, readable only by your user account. The first start fills it with the sample workspace. `npm run db:reset` puts the sample back. Set `ORGSIGHT_DB` or `ORGSIGHT_PORT` to use another file or port.
+Everything is in `~/Library/Application Support/Orgsight/`, readable only by your user account.
+
+- `orgsight.db`: your own workspace.
+- `orgsight-sample.db`: the invented sample workspace. Settings opens or removes it. `npm run db:reset` puts it back.
+- `backups/`: one encrypted copy of your own workspace a day, newest seven kept. The key is in the Mac Keychain. To restore one, stop the app and run `npm run db:restore -- <file name>`. The file it replaces is kept beside it.
+
+Every change except deleting a person can be undone for 30 days in Settings, under Recent changes. Set `ORGSIGHT_DB` or `ORGSIGHT_PORT` to use another file or port.
 
 ## Work on it
 
@@ -26,7 +32,7 @@ The database is `~/Library/Application Support/Orgsight/orgsight.db`, readable o
 | Run with live reload | `npm run dev` (page on port 4311) |
 | Check types | `npm run typecheck` |
 | Unit and API tests | `npm test` |
-| Browser and accessibility tests | `npm run test:e2e` (port 4319, temporary database) |
+| Browser and accessibility tests | `npm run test:e2e` (ports 4319 and 4320, temporary databases) |
 | Make a migration after a schema change | `npm run db:generate` |
 
 - `packages/shared`: value lists, coverage rules and the shape of each screen's data
@@ -36,4 +42,4 @@ The database is `~/Library/Application Support/Orgsight/orgsight.db`, readable o
 
 ## Not built yet
 
-Search, adding and editing, refresh, export, review queue, changes, ask, sources, Salesforce sync and settings. Their controls say which milestone brings them.
+Pasting profiles, public sources, refresh, changes, research agents, export, ask and Salesforce sync. Their controls say which milestone brings them.

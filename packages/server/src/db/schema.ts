@@ -295,6 +295,8 @@ export const job = sqliteTable('job', {
   progress: integer('progress').notNull().default(0),
   stepText: text('step_text').notNull(),
   costUsd: real('cost_usd').notNull().default(0),
+  /** Set when a research agent started this job. */
+  agentId: text('agent_id'),
 });
 
 export const jobStep = sqliteTable('job_step', {
@@ -314,6 +316,8 @@ export const requestLog = sqliteTable('request_log', {
   sentInWords: text('sent_in_words').notNull(),
   personalData: bool('personal_data').notNull(),
   costUsd: real('cost_usd').notNull().default(0),
+  jobId: text('job_id'),
+  agentId: text('agent_id'),
 });
 
 export const budget = sqliteTable('budget', {
@@ -330,6 +334,37 @@ export const sourceSetting = sqliteTable('source_setting', {
   monthlyCapUsd: real('monthly_cap_usd'),
   retentionDays: integer('retention_days'),
 });
+
+// ----------------------------------------------------- research agents
+
+/** A standing instruction: what to do, for which accounts, how often, and how much it may spend. */
+export const agent = sqliteTable('agent', {
+  ...base(),
+  name: text('name').notNull(),
+  kind: text('kind', { enum: ['scan', 'cleanup', 'enrich', 'research'] }).notNull(),
+  /** The steps it runs in order, and any words of guidance from the user. */
+  plan: json<{ steps: string[]; guidance: string | null }>('plan').notNull(),
+  /** Null means every account. */
+  accountIds: json<string[] | null>('account_ids'),
+  schedule: json<{ every: 'day' | 'week' | 'month' | 'manual'; weekday?: number; day?: number; time?: string }>('schedule').notNull(),
+  monthlyCapUsd: real('monthly_cap_usd').notNull().default(0),
+  runCapUsd: real('run_cap_usd'),
+  enabled: bool('enabled').notNull().default(false),
+  nextRunAt: text('next_run_at'),
+  lastRunAt: text('last_run_at'),
+});
+
+export const agentRun = sqliteTable('agent_run', {
+  ...base(),
+  agentId: text('agent_id').notNull().references(() => agent.id),
+  jobId: text('job_id').references(() => job.id),
+  dueAt: text('due_at').notNull(),
+  startedAt: text('started_at'),
+  finishedAt: text('finished_at'),
+  state: text('state', { enum: ['waiting', 'running', 'done', 'failed', 'cap_reached', 'skipped', 'stopped'] }).notNull(),
+  summary: text('summary'),
+  costUsd: real('cost_usd').notNull().default(0),
+}, (t) => [index('agent_run_agent').on(t.agentId)]);
 
 // ----------------------------------------------------------- Salesforce
 
@@ -373,3 +408,12 @@ export const apiToken = sqliteTable('api_token', {
 });
 
 export const setting = sqliteTable('setting', { ...base(), key: text('key').notNull(), value: json<unknown>('value') });
+
+/** One row per thing the user did, with the rows it touched, so it can be undone. Cleared after 30 days. */
+export const editLog = sqliteTable('edit_log', {
+  ...base(),
+  label: text('label').notNull(),
+  changes: json<RowChange[]>('changes').notNull(),
+  undoneAt: text('undone_at'),
+});
+export interface RowChange { table: string; id: string; before: Record<string, unknown> | null; after: Record<string, unknown> | null }

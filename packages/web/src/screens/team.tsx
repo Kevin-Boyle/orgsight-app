@@ -1,10 +1,12 @@
 import { useQuery } from '@tanstack/react-query';
-import { getRouteApi, Link } from '@tanstack/react-router';
+import { getRouteApi, Link, useNavigate } from '@tanstack/react-router';
 import { useState } from 'react';
 import { COVERAGE_LABEL, OPENNESS, RELATIONSHIP, SENTIMENT, TEAM_STATUS, TOOL_USE, WORK_TYPE, type TeamView } from '@orgsight/shared';
 import { EvidencePanel, FactMarker } from '../components/evidence.tsx';
+import { useOpen } from '../components/forms.tsx';
+import { useSave } from '../components/save.tsx';
 import { DataTable, type Column } from '../components/table.tsx';
-import { Avatar, BASIS_WORD, Card, Chip, Columns, Empty, Failed, Later, Loading, Mark, Page, Row, STATUS_TONE, TOOL_TONE } from '../components/ui.tsx';
+import { Avatar, BASIS_WORD, Card, Chip, Columns, Empty, Failed, Later, Loading, Mark, Notes, Page, Row, STATUS_TONE, TOOL_TONE } from '../components/ui.tsx';
 import { age, fullDate, initials, monthYear, plural, shortDate, teamQuery, year } from '../lib.ts';
 
 const route = getRouteApi('/teams/$id');
@@ -35,6 +37,7 @@ function Coverage({ d }: { d: TeamView }) {
 }
 
 function Standing({ d }: { d: TeamView }) {
+  const open = useOpen();
   const r = d.relationship;
   const contact = r?.lastContactAt ? `${shortDate(r.lastContactAt, d.now)}${r.contact ? `, ${r.contact}` : ''}` : 'None recorded';
   return (
@@ -43,7 +46,7 @@ function Standing({ d }: { d: TeamView }) {
         <Mark basis="entered" /><h2 className="flex-1 text-[16px]">Where we stand</h2>
         {r?.old && <Chip tone="amber">Old</Chip>}
         <span className="text-caption text-muted">{r ? <><span title={fullDate(r.enteredAt)}>Entered by you {age(r.enteredAt, d.now)}.</span> {r.old ? 'Over 90 days, so check it is still true.' : 'Marked old after 90 days.'}</> : 'Only you can fill this in'}</span>
-        <Later m={1}>Update</Later>
+        <button type="button" className="btn" onClick={() => open({ kind: 'relationship', team: d })}>Update</button>
       </div>
       {r ? (
         <>
@@ -53,44 +56,50 @@ function Standing({ d }: { d: TeamView }) {
           {r.note && <p className="text-control text-ink-2">Note: {r.note}</p>}
         </>
       ) : <p className="text-ink-2">You have not recorded a relationship with this team yet.</p>}
+      {d.relationshipHistory.length > 0 && (
+        <details className="text-control"><summary className="min-h-6 cursor-pointer text-caption text-ink-2">{plural(d.relationshipHistory.length, 'earlier entry', 'earlier entries')}</summary>
+          <ul className="flex flex-col gap-1.5 pt-1.5">{d.relationshipHistory.map((h) => <li key={h.id} className="text-ink-2"><span className="font-semibold">{fullDate(h.enteredAt)}:</span> {RELATIONSHIP[h.relationship]}, sentiment {SENTIMENT[h.sentiment].toLowerCase()}, openness {OPENNESS[h.openness].toLowerCase()}.{h.note && ` ${h.note}`}</li>)}</ul></details>
+      )}
     </section>
   );
 }
 
 function Priorities({ d }: { d: TeamView }) {
+  const open = useOpen(), add = <button type="button" className="btn" onClick={() => open({ kind: 'item', teamId: d.id, item: 'priority' })}>Add a priority</button>;
   const [sel, setSel] = useState(0);
-  const chosen = d.priorities[sel];
-  if (!chosen) return <Card title="Priorities"><Empty action={<Later m={3}>Read postings</Later>}>What this team cares about most will appear here, each with a quote and a date.</Empty></Card>;
+  const at = Math.min(sel, d.priorities.length - 1), chosen = d.priorities[at];
+  if (!chosen) return <Card title="Priorities"><Empty action={add}>What this team cares about most will appear here, each with a quote and a date.</Empty></Card>;
   return (
     <section aria-label="Priorities" className="card flex flex-col">
-      <div className="flex flex-wrap items-center gap-2.5 px-[18px] pt-[18px] pb-2.5"><h2 className="flex-1 text-[16px]">Priorities</h2><span className="text-caption text-muted">Select one to see its evidence</span></div>
+      <div className="flex flex-wrap items-center gap-2.5 px-[18px] pt-[18px] pb-2.5"><h2 className="flex-1 text-[16px]">Priorities</h2><span className="text-caption text-muted">Select one to see its evidence</span>{add}</div>
       <div className="flex flex-wrap">
         <div className="flex min-w-0 flex-[1_1_min(320px,100%)] flex-col px-2 pb-2.5">
           {d.priorities.map((p, i) => (
-            <button key={p.text} type="button" aria-pressed={i === sel} onClick={() => setSel(i)} className={`flex items-start gap-2.5 rounded-[9px] border p-2.5 text-left ${i === sel ? 'border-accent-border bg-accent-tint' : 'border-transparent hover:bg-field'}`}>
+            <button key={p.text} type="button" aria-pressed={i === at} onClick={() => setSel(i)} className={`flex items-start gap-2.5 rounded-[9px] border p-2.5 text-left ${i === at ? 'border-accent-border bg-accent-tint' : 'border-transparent hover:bg-field'}`}>
               <span className="mt-[5px] flex"><Mark basis={p.fact.basis} silent /></span>
               <span className="flex flex-col gap-0.5"><span className="font-semibold">{p.text}</span><span className="text-caption text-muted">{p.meta}</span></span>
             </button>
           ))}
         </div>
         <div role="region" aria-live="polite" aria-label={`Evidence for ${chosen.text}`} className="mx-3.5 mb-3.5 min-w-0 flex-[1_1_min(340px,calc(100%-28px))] rounded-[10px] border border-line bg-inset px-4 py-3.5">
-          <EvidencePanel key={sel} data={chosen.evidence} />
+          <EvidencePanel key={chosen.evidence.claimId} data={chosen.evidence} />
         </div>
       </div>
     </section>
   );
 }
 
-type Tool = TeamView['tools'][number] & { id: string };
-const toolColumns: Column<Tool>[] = [
-  { key: 'name', head: 'Tool', width: '28%', rowHead: true, cell: (t) => t.name },
-  { key: 'use', head: 'How the team uses it', width: '24%', cell: (t) => <Chip tone={TOOL_TONE[t.use]}>{TOOL_USE[t.use]}</Chip> },
-  { key: 'evidence', head: 'Evidence', width: '30%', cell: (t) => <span className="flex items-center gap-2.5"><FactMarker fact={{ basis: 'stated', claimId: t.claimId }} about={t.name} />{t.evidence}</span> },
-  { key: 'seen', head: 'Last seen', width: '18%', cell: (t) => (t.lastSeenAt ? monthYear(t.lastSeenAt) : 'No date') },
+type Tool = TeamView['tools'][number];
+const toolColumns = (edit: (t: Tool) => void, remove: (t: Tool) => void): Column<Tool>[] => [
+  { key: 'name', head: 'Tool', width: '24%', rowHead: true, cell: (t) => t.name },
+  { key: 'use', head: 'How the team uses it', width: '22%', cell: (t) => <Chip tone={TOOL_TONE[t.use]}>{TOOL_USE[t.use]}</Chip> },
+  { key: 'evidence', head: 'Evidence', width: '26%', cell: (t) => <span className="flex items-center gap-2.5"><FactMarker fact={{ basis: t.basis, claimId: t.claimId }} about={t.name} />{t.evidence}</span> },
+  { key: 'seen', head: 'Last seen', width: '13%', cell: (t) => (t.lastSeenAt ? monthYear(t.lastSeenAt) : 'No date') },
+  { key: 'edit', head: 'Edit', width: '15%', cell: (t) => <span className="flex gap-3"><button type="button" aria-label={`Change ${t.name}`} className="link min-h-6" onClick={() => edit(t)}>Change</button><button type="button" aria-label={`Remove ${t.name}`} className="link min-h-6" onClick={() => remove(t)}>Remove</button></span> },
 ];
 
 function Members({ d }: { d: TeamView }) {
-  const [open, setOpen] = useState(false);
+  const show = useOpen(), [open, setOpen] = useState(false);
   const total = d.members.length + d.pastMembers.length;
   const row = (m: TeamView['members'][number]) => (
     <Row key={m.personId}>
@@ -102,7 +111,8 @@ function Members({ d }: { d: TeamView }) {
   return (
     <Card title="Members" aside={total > 5 ? <button type="button" className="link min-h-6 text-caption" aria-expanded={open} onClick={() => setOpen(!open)}>{open ? 'Show fewer' : `All ${d.members.length}${d.pastMembers.length ? ` and ${d.pastMembers.length} past` : ''}`}</button> : undefined}>
       {(open ? d.members : d.members.slice(0, 5)).map(row)}
-      {!d.members.length && <Empty action={<Later m={2}>Paste a profile</Later>}>{d.pastMembers.length ? 'Every known member has left this team.' : 'People on this team will appear here.'}</Empty>}
+      {!d.members.length && <Empty action={undefined}>{d.pastMembers.length ? 'Every known member has left this team.' : 'People on this team will appear here.'}</Empty>}
+      <button type="button" className="btn mt-2 self-start" onClick={() => show({ kind: 'person', accountId: d.account.id, teamId: d.id })}>Add a person</button>
       {(open || !d.members.length) && d.pastMembers.length > 0 && <><h3 className="label !font-sans pt-3 pb-1.5">Past members</h3>{d.pastMembers.map(row)}</>}
     </Card>
   );
@@ -110,15 +120,21 @@ function Members({ d }: { d: TeamView }) {
 const monthYearOrYear = (s: string) => (s.length >= 7 ? monthYear(s) : s);
 
 function TeamBody({ d }: { d: TeamView }) {
+  const open = useOpen(), go = useNavigate(), { act } = useSave();
+  const addTool = <button type="button" className="btn" onClick={() => open({ kind: 'tool', teamId: d.id })}>Add a tool</button>, addWork = <button type="button" className="btn mt-2 self-start" onClick={() => open({ kind: 'item', teamId: d.id, item: 'responsibility' })}>Add a responsibility</button>;
+  const fill: Record<TeamView['gaps'][number]['part'], () => void> = {
+    lead: () => open({ kind: 'lead', team: d }), members: () => { const undated = d.members.find((m) => !m.since); if (d.members.length >= 3 && undated) void go({ to: '/people/$id', params: { id: undated.personId } }); else open({ kind: 'person', accountId: d.account.id, teamId: d.id }); }, priorities: () => open({ kind: 'item', teamId: d.id, item: 'priority' }),
+    tools: () => open({ kind: 'tool', teamId: d.id }), reporting: () => open({ kind: 'team', edit: d }), relationship: () => open({ kind: 'relationship', team: d }), work: () => (d.summary ? open({ kind: 'item', teamId: d.id, item: 'responsibility' }) : open({ kind: 'team', edit: d })),
+  };
   const [allTools, setAllTools] = useState(false);
   const [allWork, setAllWork] = useState(false);
-  const tools: Tool[] = (allTools ? d.tools : d.tools.slice(0, 5)).map((t) => ({ ...t, id: t.name }));
+  const tools = allTools ? d.tools : d.tools.slice(0, 5);
   const works = allWork ? d.published : d.published.slice(0, 4);
   return (
     <Page>
       <div className="flex flex-col gap-3.5">
         <nav aria-label="Breadcrumb" className="flex flex-wrap gap-1.5 text-caption text-muted">
-          <Link to="/" className="link">Accounts</Link><span aria-hidden>/</span><Link to="/accounts/$id" params={{ id: d.account.id }} className="link">{d.account.name}</Link><span aria-hidden>/</span>
+          <Link to="/accounts" className="link">Accounts</Link><span aria-hidden>/</span><Link to="/accounts/$id" params={{ id: d.account.id }} className="link">{d.account.name}</Link><span aria-hidden>/</span>
           {d.parent && <><span>{d.parent.name}</span><span aria-hidden>/</span></>}<span aria-current="page" className="text-ink">{d.name}</span>
         </nav>
         <div className="flex flex-wrap items-start gap-4">
@@ -129,7 +145,7 @@ function TeamBody({ d }: { d: TeamView }) {
               {d.aliases.length > 0 && <span>Also called {d.aliases.join(', ')}</span>}{d.refreshedAt && <span title={fullDate(d.refreshedAt)}>Refreshed {age(d.refreshedAt, d.now)}</span>}
             </div>
           </div>
-          <div className="flex flex-wrap gap-2"><Later m={4}>Refresh</Later><Later m={6}>Export brief</Later><Link to="/sync" className="btn btn-primary">Review Salesforce changes</Link></div>
+          <div className="flex flex-wrap gap-2"><Later m={4}>Refresh</Later><Later m={6}>Export brief</Later><Link to="/sync" className="btn">Review Salesforce changes</Link><button type="button" className="btn btn-primary" onClick={() => open({ kind: 'team', edit: d })}>Edit team</button></div>
         </div>
       </div>
       <Coverage d={d} />
@@ -137,15 +153,16 @@ function TeamBody({ d }: { d: TeamView }) {
       <Columns
         main={
           <>
-            <Card title="What they work on" aside={d.summary ? <span className="flex items-center gap-2.5 text-caption text-muted"><FactMarker fact={d.summary.fact} about="this summary" />Summary {d.summary.fact.basis} from {plural(d.summary.sources, 'source')}</span> : undefined}>
+            <Card title="What they work on" aside={d.summary ? <span className="flex items-center gap-2.5 text-caption text-muted"><FactMarker fact={d.summary.fact} about="this summary" />{d.summary.fact.basis === 'entered' ? BASIS_WORD.entered : `Summary ${d.summary.fact.basis} from ${plural(d.summary.sources, 'source')}`}</span> : undefined}>
               {d.summary && <p className="pt-1 pb-3 text-[14.5px] leading-[1.55] text-pretty">{d.summary.text}</p>}
               {d.responsibilities.map((r) => <Row key={r.text}><FactMarker fact={r.fact} about={r.text} /><span className="flex-1">{r.text}</span><span className="text-caption text-muted">{r.fact.basis === 'entered' ? BASIS_WORD.entered : plural(r.sources, 'source')}</span></Row>)}
-              {!d.summary && !d.responsibilities.length && <Empty action={<Later m={3}>Read postings</Later>}>A short description of this team’s work will appear here once a source describes it.</Empty>}
+              {!d.summary && !d.responsibilities.length && <Empty>A short description of this team’s work will appear here once you write one or a source describes it.</Empty>}
+              {addWork}
             </Card>
             <Priorities d={d} />
             <section aria-label="Tools and systems" className="card flex flex-col overflow-hidden">
-              <div className="flex items-center gap-2.5 px-[18px] pt-[18px] pb-3"><h2 className="flex-1 text-[16px]">Tools and systems</h2>{d.tools.length > 0 && <span className="text-caption text-muted">{d.toolsTotal} found, {tools.length} shown</span>}</div>
-              {tools.length ? <DataTable label="Tools table" columns={toolColumns} rows={tools} minWidth={560} /> : <div className="px-[18px] pb-[18px]"><Empty action={<Later m={3}>Read postings</Later>}>The tools this team uses, and how, will appear here.</Empty></div>}
+              <div className="flex items-center gap-2.5 px-[18px] pt-[18px] pb-3"><h2 className="flex-1 text-[16px]">Tools and systems</h2>{d.tools.length > 0 && <span className="text-caption text-muted">{d.toolsTotal} found, {tools.length} shown</span>}{addTool}</div>
+              {tools.length ? <DataTable label="Tools table" columns={toolColumns((t) => open({ kind: 'tool', teamId: d.id, tool: t }), (t) => void act('DELETE', `/team-tools/${t.id}`))} rows={tools} minWidth={620} /> : <div className="px-[18px] pb-[18px]"><Empty>The tools this team uses, and how, will appear here.</Empty></div>}
               {d.tools.length > 5 && <div className="border-t border-line-soft px-[18px] pt-2 pb-3"><More open={allTools} set={setAllTools} total={d.tools.length} noun="tools" /></div>}
             </section>
             <Card title="Published by this team" aside={d.publishedCounts || undefined}>
@@ -169,10 +186,11 @@ function TeamBody({ d }: { d: TeamView }) {
                 </div>
               ))}
               {!d.leads.length && <Empty>Nobody is known to lead this team yet.</Empty>}
-              {!d.leads[0]?.confirmed && <Later m={1}>Confirm a lead</Later>}
+              <button type="button" className="btn" onClick={() => open({ kind: 'lead', team: d })}>{d.leads[0]?.confirmed ? 'Change the lead' : 'Confirm a lead'}</button>
             </Card>
+            <Notes notes={d.notes} name={d.name} add={() => open({ kind: 'note', subjectType: 'team', subjectId: d.id, name: d.name })} remove={(id) => void act('DELETE', `/notes/${id}`)} />
             <Card title="What is missing" aside={d.gaps.length ? 'Ordered by value' : undefined}>
-              {d.gaps.map((g) => <Row key={g.part} className="!py-2.5"><div id={`gap-${g.part}`} className="flex flex-1 scroll-mt-6 flex-col gap-0.5"><span className="font-semibold">{g.title}</span><span className="text-caption text-muted">{g.how}</span></div><Later m={{ lead: 2, members: g.action === 'Look up' ? 3 : 2, relationship: 1, priorities: 3, tools: 3, reporting: 3, work: 3 }[g.part]} className="flex-none">{g.action}</Later></Row>)}
+              {d.gaps.map((g) => <Row key={g.part} className="!py-2.5"><div id={`gap-${g.part}`} className="flex flex-1 scroll-mt-6 flex-col gap-0.5"><span className="font-semibold">{g.title}</span><span className="text-caption text-muted">{g.how}</span></div><button type="button" aria-label={`Fill in: ${g.title}`} className="btn flex-none" onClick={fill[g.part]}>Fill in</button></Row>)}
               {!d.gaps.length && <Empty>Nothing. All seven parts of this page are filled in.</Empty>}
             </Card>
             <Members d={d} />

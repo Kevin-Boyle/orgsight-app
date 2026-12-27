@@ -1,4 +1,4 @@
-import { and, eq, inArray } from 'drizzle-orm';
+import { and, eq, inArray, sql } from 'drizzle-orm';
 import type { Basis, EvidenceView, FactRef } from '@orgsight/shared';
 import type { Db } from '../db/client.ts';
 import * as s from '../db/schema.ts';
@@ -9,12 +9,13 @@ export const SOURCE_LABEL: Record<string, { full: string; one: string; many: str
   pasted_profile: { full: 'Pasted profile', one: 'pasted profile', many: 'pasted profiles', short: 'profile', shortMany: 'profiles' },
   company_page: { full: 'Company page', one: 'company page', many: 'company pages', short: 'page', shortMany: 'pages' },
   company_blog: { full: 'Company engineering blog', one: 'article', many: 'articles', short: 'article', shortMany: 'articles' },
+  csv: { full: 'Your imported file', one: 'imported file', many: 'imported files', short: 'file', shortMany: 'files' },
   github: { full: 'GitHub', one: 'GitHub page', many: 'GitHub pages', short: 'page', shortMany: 'pages' },
 };
 const label = (source: string) => SOURCE_LABEL[source] ?? { full: source, one: source, many: source, short: source, shortMany: source };
 
 export interface ClaimRow { id: string; subjectId: string; field: string; value: unknown; basis: Basis; createdAt: string; evidence: EvidenceRow[] }
-export interface EvidenceRow { docId: string; source: string; title: string; quote: string; verified: boolean; publishedAt: string | null; foundAt: string }
+export interface EvidenceRow { docId: string; source: string; title: string; quote: string; verified: boolean; publishedAt: string | null; foundAt: string; savedPage: boolean }
 
 const BASIS_RANK: Record<Basis, number> = { entered: 0, stated: 1, inferred: 2 };
 const newest = (c: ClaimRow) => c.evidence.map((e) => e.publishedAt ?? e.foundAt).sort().at(-1) ?? c.createdAt;
@@ -29,14 +30,14 @@ export function loadClaims(db: Db, type: string, ids: string[]): Map<string, Cla
   for (let i = 0; i < ids.length; i += 500) {
     const found = db.select().from(s.claim)
       .where(and(eq(s.claim.subjectType, type), inArray(s.claim.subjectId, ids.slice(i, i + 500)), eq(s.claim.status, 'active')))
-      .orderBy(s.claim.createdAt).all();
+      .orderBy(s.claim.createdAt, sql`rowid`).all();
     const ev = new Map<string, EvidenceRow[]>();
     for (let j = 0; j < found.length; j += 500) {
       const batch = found.slice(j, j + 500).map((c) => c.id);
       for (const r of db.select({ e: s.evidence, d: s.sourceDoc }).from(s.evidence)
         .innerJoin(s.sourceDoc, eq(s.sourceDoc.id, s.evidence.sourceDocId)).where(inArray(s.evidence.claimId, batch)).all()) {
         const list = ev.get(r.e.claimId) ?? [];
-        list.push({ docId: r.d.id, source: r.d.source, title: r.d.title, quote: r.e.quote, verified: r.e.quoteVerified, publishedAt: r.e.publishedAt, foundAt: r.e.foundAt });
+        list.push({ docId: r.d.id, source: r.d.source, title: r.d.title, quote: r.e.quote, verified: r.e.quoteVerified, publishedAt: r.e.publishedAt, foundAt: r.e.foundAt, savedPage: r.d.text !== null });
         ev.set(r.e.claimId, list);
       }
     }
@@ -57,7 +58,7 @@ export const sourceCount = sources;
 export function evidenceOf(c: ClaimRow): EvidenceView {
   return {
     claimId: c.id, basis: c.basis, enteredAt: c.basis === 'entered' ? c.createdAt : null,
-    items: c.evidence.map((e) => ({ quote: e.quote, verified: e.verified, sourceKind: label(e.source).full, sourceTitle: e.title, publishedAt: e.publishedAt, foundAt: e.foundAt })),
+    items: c.evidence.map((e) => ({ quote: e.quote, verified: e.verified, sourceKind: label(e.source).full, sourceTitle: e.title, publishedAt: e.publishedAt, foundAt: e.foundAt, docId: e.docId, savedPage: e.savedPage })),
   };
 }
 

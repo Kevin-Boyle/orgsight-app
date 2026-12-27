@@ -1,35 +1,62 @@
 /** Builds what each screen shows. Read-only. */
-import { and, desc, eq, inArray } from 'drizzle-orm';
+import { and, desc, eq, inArray, sql } from 'drizzle-orm';
 import {
   COVERAGE_PARTS, GAP_ORDER, RELATIONSHIP, daysBetween,
-  type AccountView, type CoveragePart, type EvidenceView, type HomeView, type PersonView, type Relationship, type ShellView, type TeamView, type WorkType,
+  type AccountView, type CoveragePart, type EvidenceView, type HomeView, type PersonRow, type PersonView, type Relationship, type ShellView, type TeamRow, type TeamView, type WorkType,
 } from '@orgsight/shared';
 import type { Db } from '../db/client.ts';
 import * as s from '../db/schema.ts';
 import { evidenceOf, evidenceShort, evidenceSummary, every, factOf, loadClaims, newestSourceDate, sourceCount, SOURCE_LABEL, winner, type ClaimRow } from './facts.ts';
 import { fullDate, listWords, monthYear, plural, upper } from './format.ts';
+import { clock } from './clock.ts';
 import { latestRelationships, loadTeams, type TeamFacts } from './teams.ts';
 
-/** The sample workspace is frozen in time, so its ages stay true. */
-const clock = (db: Db) => {
-  const w = db.select().from(s.workspace).get();
-  if (!w) throw new Error('The database is empty. Run db:reset to load the sample workspace.');
-  const d = new Date();
-  const local = new Date(d.getTime() - d.getTimezoneOffset() * 60_000).toISOString().slice(0, 19);
-  return { now: w.asOf ?? local, isSample: w.isSample };
-};
 const RUNNING = ['running', 'queued', 'paused', 'cap_reached'] as const;
 
-export function shell(db: Db): ShellView {
+export function shell(db: Db, state: { welcome: boolean; hasSample: boolean }): ShellView {
   const { now, isSample } = clock(db);
   const month = now.slice(0, 7);
   const used = db.select().from(s.requestLog).all().filter((r) => r.at.startsWith(month)).reduce((t, r) => t + r.costUsd, 0);
   return {
-    now, isSample,
+    now, isSample, ...state,
     reviewCount: db.select().from(s.reviewItem).where(eq(s.reviewItem.status, 'open')).all().length,
     jobsRunning: db.select().from(s.job).where(inArray(s.job.state, [...RUNNING])).all().length,
     spend: { used, cap: db.select().from(s.budget).where(eq(s.budget.scope, 'month')).get()?.monthlyCapUsd ?? 0 },
   };
+}
+
+const notesOn = (db: Db, type: string, id: string) =>
+  db.select().from(s.note).where(and(eq(s.note.subjectType, type), eq(s.note.subjectId, id))).orderBy(desc(s.note.notedAt), desc(sql`rowid`)).all().map((x) => ({ id: x.id, at: x.notedAt, body: x.body }));
+
+export function peopleRows(db: Db, accountId?: string): PersonRow[] {
+  const accounts = new Map(db.select().from(s.account).all().map((a) => [a.id, a.name]));
+  const teams = new Map(db.select().from(s.team).all().map((t) => [t.id, t.name]));
+  const on = new Map(db.select().from(s.membership).where(eq(s.membership.current, true)).all().map((m) => [m.personId, m]));
+  return db.select().from(s.person).where(accountId ? eq(s.person.accountId, accountId) : undefined).orderBy(s.person.name).all().map((p) => {
+    const m = on.get(p.id);
+    return { id: p.id, name: p.name, title: p.title, current: p.current, since: m?.startDate ?? null, accountId: p.accountId, accountName: accounts.get(p.accountId)!, teamId: m?.teamId ?? null, teamName: m ? teams.get(m.teamId) ?? null : null };
+  });
+}
+
+export function teamRows(db: Db): TeamRow[] {
+  return db.select().from(s.account).orderBy(s.account.name).all().flatMap((a) => account(db, a.id)!.groups.flatMap((g) => g.teams).map((t) => ({ ...t, accountId: a.id, accountName: a.name })));
+}
+
+export function options(db: Db, accountId?: string) {
+  const uniq = (v: string[]) => [...new Set(v)].sort((a, b) => a.localeCompare(b));
+  const teams = db.select().from(s.team).orderBy(s.team.name).all();
+  const here = teams.filter((t) => t.accountId === accountId);
+  const pick = (t: { id: string; name: string }) => ({ id: t.id, name: t.name });
+  return {
+    accounts: db.select().from(s.account).orderBy(s.account.name).all().map(pick), functions: uniq(['Engineering', 'Data', 'Security', 'Product', 'Design', 'IT', ...teams.map((t) => t.function).filter((f) => f !== 'Not set')]),
+    tools: uniq(db.select().from(s.tool).all().map((t) => t.name)), groups: here.filter((t) => t.kind === 'group').map(pick), teams: here.filter((t) => t.kind === 'team').map(pick),
+    people: accountId ? db.select().from(s.person).where(and(eq(s.person.accountId, accountId), eq(s.person.current, true))).orderBy(s.person.name).all().map((p) => ({ ...pick(p), title: p.title })) : [],
+  };
+}
+
+export function savedPage(db: Db, id: string) {
+  const d = db.select().from(s.sourceDoc).where(eq(s.sourceDoc.id, id)).get();
+  return d ? { id: d.id, title: d.title, sourceKind: SOURCE_LABEL[d.source]?.full ?? d.source, url: d.url, fetchedAt: d.fetchedAt, publishedAt: d.publishedAt, text: d.text } : null;
 }
 
 export function home(db: Db): HomeView {
@@ -110,12 +137,12 @@ export function account(db: Db, id: string): AccountView | null {
     const line = lines.find((l) => l.groupTeamId === g.id);
     const manager = people.find((p) => p.id === line?.managerPersonId);
     return {
-      id: g.id, name: g.name, caption: manager ? `${manager.name}, ${manager.title}` : line?.managerLabel ?? null,
-      fact: line ? factOf(winner(lineClaims.get(line.id), 'manager')) : null, teams: teams.filter((t) => t.team.parentTeamId === g.id).map(card),
+      id: g.id, name: g.name, leaderId: manager?.id ?? null, caption: manager ? [manager.name, manager.title].filter(Boolean).join(', ') : line?.managerLabel ?? null,
+      fact: line && (manager || line.managerLabel) ? factOf(winner(lineClaims.get(line.id), 'manager')) : null, teams: teams.filter((t) => t.team.parentTeamId === g.id).map(card),
     };
   });
   const loose = teams.filter((t) => !t.team.parentTeamId);
-  if (loose.length) groups.push({ id: null, name: 'Ungrouped', caption: 'No parent group known', fact: null, teams: loose.map(card) });
+  if (loose.length) groups.push({ id: null, name: 'Ungrouped', leaderId: null, caption: 'No parent group known', fact: null, teams: loose.map(card) });
 
   const leaderClaim = winner(claims, 'leader');
   const boss = people.find((p) => p.id === leaderClaim?.value);
@@ -145,14 +172,15 @@ export function account(db: Db, id: string): AccountView | null {
   return {
     now, id: a.id, name: a.name, website: a.website, owner: a.owner, refreshedAt: a.refreshedAt,
     counts: { teams: teams.length, people: people.filter((p) => p.current).length },
-    leader: boss && leaderClaim ? { id: boss.id, name: boss.name, title: boss.title ?? '', note: `${upper(leaderClaim.basis)} on the ${leaderClaim.evidence[0]?.title.toLowerCase() ?? 'record'}.`, fact: factOf(leaderClaim) } : null,
+    leader: boss && leaderClaim ? { id: boss.id, name: boss.name, title: boss.title ?? '', note: leaderClaim.basis === 'entered' ? 'Entered by you.' : `${upper(leaderClaim.basis)} on the ${leaderClaim.evidence[0]?.title.toLowerCase() ?? 'record'}.`, fact: factOf(leaderClaim) } : null,
     groups,
     facts: ['Parent', 'Headquarters', 'Engineering size', 'Salesforce'].flatMap((label) => {
       const c = winner(claims, label);
-      return c ? [{ label, value: String(c.value), fact: factOf(c) }] : [];
+      return c && c.value !== null ? [{ label, value: String(c.value), fact: factOf(c) }] : [];
     }),
     tools: [...use].map(([toolId, u]) => ({ name: toolNames.get(toolId)!, ...u })).sort((x, y) => y.teams - x.teams || y.replacing - x.replacing || x.name.localeCompare(y.name)).slice(0, 4),
     next,
+    people: peopleRows(db, id),
   };
 }
 
@@ -178,7 +206,7 @@ export function team(db: Db, id: string): TeamView | null {
   const authors = db.select().from(s.publishedWorkPerson).all();
   const changes = db.select().from(s.changeEvent).where(eq(s.changeEvent.teamId, id)).orderBy(desc(s.changeEvent.occurredAt)).all()
     .filter((c) => daysBetween(c.detectedAt, now) <= 30);
-  const summary = winner(t.claims, 'summary');
+  const told = winner(t.claims, 'summary'), summary = told?.value ? told : undefined;
   const candidates = t.members.filter((m) => m.leadRank).sort((x, y) => x.leadRank! - y.leadRank!);
   const confirmed = candidates.find((m) => m.leadConfirmed);
   const r = t.relationship;
@@ -195,12 +223,12 @@ export function team(db: Db, id: string): TeamView | null {
   const gap: Record<CoveragePart, { title: string; how: string; action: string } | null> = {
     lead: candidates.length
       ? { title: 'Lead is not confirmed', how: `Paste ${people.get(candidates[0]!.personId)!.name}’s profile, or confirm from what you know.`, action: 'Paste profile' }
-      : { title: 'No likely lead yet', how: 'Paste the profile of a manager on this team.', action: 'Paste profile' },
-    members: { title: t.members.length ? `Only ${plural(t.members.length, 'member')} known` : 'No current members known', how: 'Paste a profile of someone on this team.', action: 'Paste profile' },
+      : { title: 'No likely lead yet', how: 'Add a manager on this team.', action: 'Paste profile' },
+    members: { title: t.members.length ? `Only ${plural(t.members.length, 'member')} known` : 'No current members known', how: 'Add someone you know on this team.', action: 'Paste profile' },
     priorities: { title: 'No recent priorities found', how: 'Postings and talks usually name them.', action: 'Read postings' },
     tools: { title: t.tools.length ? 'Fewer than three tools known' : 'No tools known', how: 'Postings usually name them.', action: 'Read postings' },
     reporting: { title: 'No reporting line above the team', how: parent ? 'The parent group is inferred. No source states it yet.' : 'No parent group has been found.', action: 'Look for a page' },
-    work: { title: 'No description of the work', how: 'Postings and the engineering blog usually have one.', action: 'Read postings' },
+    work: { title: summary ? 'Fewer than two responsibilities known' : 'No description of the work', how: summary ? 'Add what the team is responsible for.' : 'Postings and the engineering blog usually have one.', action: 'Read postings' },
     relationship: r ? { title: 'Your relationship entry is old', how: `You entered it on ${fullDate(r.enteredAt)}.`, action: 'Update' } : { title: 'You have not said where you stand', how: 'Enter it even if the answer is none.', action: 'Update' },
   };
   const gaps = GAP_ORDER.flatMap((part) => {
@@ -225,14 +253,17 @@ export function team(db: Db, id: string): TeamView | null {
     coverage: COVERAGE_PARTS.map((part) => ({ part, met: t.coverage[part] })),
     relationship: r ? {
       relationship: r.relationship, sentiment: r.sentiment, openness: r.openness, lastContactAt: r.lastContactAt,
-      contact: r.contactPersonId ? people.get(r.contactPersonId)?.name ?? null : null, note: r.note, enteredAt: r.enteredAt, old: t.relationshipOld,
+      contactId: r.contactPersonId, contact: r.contactPersonId ? people.get(r.contactPersonId)?.name ?? null : null, note: r.note, enteredAt: r.enteredAt, old: t.relationshipOld,
     } : null,
+    relationshipHistory: db.select().from(s.relationshipEntry).where(and(eq(s.relationshipEntry.subjectType, 'team'), eq(s.relationshipEntry.subjectId, id))).orderBy(desc(s.relationshipEntry.enteredAt), desc(sql`rowid`)).all().slice(1)
+      .map((x) => ({ id: x.id, enteredAt: x.enteredAt, relationship: x.relationship, sentiment: x.sentiment, openness: x.openness, note: x.note })),
+    notes: notesOn(db, 'team', id),
     summary: summary ? { text: String(summary.value), sources: sourceCount(summary), fact: factOf(summary) } : null,
     responsibilities: every(t.claims, 'responsibility').map((c) => ({ text: String(c.value), sources: sourceCount(c), fact: factOf(c) })),
     priorities: every(t.claims, 'priority').map((c) => ({ text: String(c.value), meta: priorityMeta(c), fact: factOf(c), evidence: evidenceOf(c) })),
     tools: t.tools.map((x) => {
       const c = winner(toolClaims.get(x.id), 'use');
-      return { name: toolNames.get(x.toolId)!, use: x.use, evidence: evidenceSummary(c), lastSeenAt: (c && newestSourceDate(c)) ?? x.lastSeenAt, claimId: c?.id ?? null };
+      return { id: x.id, basis: c?.basis ?? 'inferred', name: toolNames.get(x.toolId)!, use: x.use, evidence: evidenceSummary(c), lastSeenAt: (c && newestSourceDate(c)) ?? x.lastSeenAt, claimId: c?.id ?? null };
     }),
     toolsTotal: t.tools.length,
     published: works.map((w) => {
@@ -280,7 +311,7 @@ export function person(db: Db, id: string): PersonView | null {
   const lead = now_?.m.leadRank && (now_.m.leadConfirmed || now_.m.leadRank === 1) ? { name: now_.t.name, confirmed: now_.m.leadConfirmed } : null;
 
   return {
-    now, id, name: p.name, title: lead && !p.title?.includes(lead.name) ? `${p.title}, ${lead.name}` : p.title, location: p.location, current: p.current,
+    now, id, name: p.name, title: lead && p.title && !p.title.includes(lead.name) ? `${p.title}, ${lead.name}` : p.title, plainTitle: p.title, startDate: now_?.m.startDate ?? null, location: p.location, current: p.current,
     identity: p.identity, lastCheckedAt: p.lastCheckedAt, account: { id: a.id, name: a.name },
     team: now_ ? { id: now_.t.id, name: now_.t.name } : null, leadOf: lead,
     careerSource: career.length ? `From ${listWords(career)}` : null,
@@ -298,9 +329,9 @@ export function person(db: Db, id: string): PersonView | null {
       };
     }),
     publishesMost: top && top[1] > (second?.[1] ?? 0) && works.length > 1 ? `Publishes most as ${PLACE[top[0]]}` : null,
-    notes: db.select().from(s.note).where(and(eq(s.note.subjectType, 'person'), eq(s.note.subjectId, id))).orderBy(desc(s.note.notedAt)).all().map((x) => ({ id: x.id, at: x.notedAt, body: x.body })),
+    notes: notesOn(db, 'person', id),
     match: p.matchScore !== null && p.matchSignals ? { score: p.matchScore, signals: p.matchSignals } : null,
-    links: links.map((l) => ({ id: l.id, kind: l.kind, how: l.howConfirmed, fact: factOf(winner(linkClaims.get(l.id), 'link')) })),
+    links: links.map((l) => ({ id: l.id, kind: l.kind, url: l.url, how: l.howConfirmed, fact: factOf(winner(linkClaims.get(l.id), 'link')) })),
   };
 }
 
