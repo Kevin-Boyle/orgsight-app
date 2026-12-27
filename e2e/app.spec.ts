@@ -5,7 +5,7 @@ import { expect, test } from '@playwright/test';
 const SP = '/teams/kestrel-logistics-storage-platform';
 const SCREENS = [
   ['home', '/', 'Your accounts'], ['account', '/accounts/kestrel-logistics', 'Kestrel Logistics'], ['team', SP, 'Storage Platform'], ['person', '/people/priya-raman', 'Priya Raman'],
-  ['accounts', '/accounts', 'Accounts'], ['teams', '/teams', 'Teams'], ['people', '/people', 'People'], ['settings', '/settings', 'Settings'], ['changes', '/changes', 'Changes'], ['welcome', '/welcome', 'Welcome to Orgsight'],
+  ['accounts', '/accounts', 'Accounts'], ['teams', '/teams', 'Teams'], ['people', '/people', 'People'], ['settings', '/settings', 'Settings'], ['changes', '/changes', 'Changes'], ['brief-team', `${SP}/brief`, 'Storage Platform'], ['brief-account', '/accounts/kestrel-logistics/brief', 'Kestrel Logistics'], ['welcome', '/welcome', 'Welcome to Orgsight'],
   ['team-sparse', '/teams/kestrel-logistics-mobile', 'Mobile'], ['account-ungrouped', '/accounts/tessel-energy', 'Tessel Energy'],
 ] as const;
 
@@ -60,6 +60,23 @@ test('links join the four screens', async ({ page }) => {
   await page.getByRole('navigation', { name: 'Breadcrumb' }).getByRole('link', { name: 'Storage Platform' }).click(); await h1('Storage Platform');
   await page.getByRole('navigation', { name: 'Breadcrumb' }).getByRole('link', { name: 'Kestrel Logistics' }).click(); await h1('Kestrel Logistics');
   await page.getByRole('navigation', { name: 'Breadcrumb' }).getByRole('link', { name: 'Accounts' }).click(); await h1('Accounts');
+});
+
+test('a team brief is one page as a PDF, and downloads as Markdown', async ({ page }) => {
+  await page.goto(SP);
+  await page.getByRole('link', { name: 'Export brief' }).click();
+  await expect(page.getByRole('region', { name: 'Where you stand' })).toBeVisible();
+  for (const format of ['Letter', 'A4'] as const) {
+    const pdf = (await page.pdf({ format, preferCSSPageSize: false })).toString('latin1');
+    expect(pdf.match(/\/Type\s*\/Page\b/g)).toHaveLength(1);
+  }
+  await page.emulateMedia({ media: 'print' });
+  await page.screenshot({ path: 'e2e/screenshots/brief-print.png', fullPage: true });
+  await page.emulateMedia({ media: 'screen' });
+  await page.getByLabel(/Include where I stand/).uncheck();
+  await expect(page.getByRole('region', { name: 'Where you stand' })).toHaveCount(0);
+  const [file] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Download Markdown' }).click()]);
+  expect(file.suggestedFilename()).toBe('storage-platform-brief-2026-12-26.md');
 });
 
 test('changes are filtered, and the filter is in the address', async ({ page }) => {

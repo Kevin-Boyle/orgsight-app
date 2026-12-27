@@ -33,7 +33,7 @@ function Rail() {
   const { data } = useQuery(shellQuery);
   const list = 'flex gap-0.5 max-rail:overflow-x-auto max-rail:p-0.5 rail:flex-col';
   return (
-    <div className="on-rail bg-rail rail:w-[220px] rail:flex-none">
+    <div className="on-rail bg-rail print:hidden rail:w-[220px] rail:flex-none">
       <nav aria-label="Main" className="flex flex-col gap-3 px-3 pt-[18px] pb-3 text-rail-text rail:sticky rail:top-0 rail:h-screen rail:gap-[22px] rail:overflow-y-auto rail:pb-5">
         <Link to="/" aria-label="Orgsight, home" className="flex items-center gap-2.5 px-2 py-0.5">
           <svg aria-hidden width="22" height="22" viewBox="0 0 22 22" fill="none" stroke="var(--c-rail-accent)" strokeWidth="1.6"><circle cx="11" cy="5" r="2.6" /><circle cx="4.5" cy="17" r="2.6" /><circle cx="17.5" cy="17" r="2.6" /><path d="M11 7.6v3.6M11 11.2L5.6 14.8M11 11.2l5.4 3.6" /></svg>
@@ -59,7 +59,7 @@ function Rail() {
 function TopBar() {
   const { data } = useQuery(shellQuery), open = useOpen();
   return (
-    <header className="flex flex-wrap items-center gap-3 border-b border-line bg-surface px-4 py-3 rail:px-7">
+    <header className="flex flex-wrap print:hidden items-center gap-3 border-b border-line bg-surface px-4 py-3 rail:px-7">
       <button type="button" aria-keyshortcuts="Meta+K Control+K" onClick={() => open({ kind: 'palette' })} className="flex min-h-[38px] max-w-[560px] flex-[1_1_min(320px,100%)] items-center gap-2 rounded-[9px] border border-line-strong bg-field px-3 text-muted">
         <svg aria-hidden width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round"><circle cx="7" cy="7" r="4.5" /><path d="M10.5 10.5L14 14" /></svg>
         <span className="min-w-0 flex-1 truncate text-left">Search accounts, teams, people, tools</span>

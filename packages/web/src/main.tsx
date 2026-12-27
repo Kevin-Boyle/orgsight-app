@@ -8,6 +8,7 @@ import { Page } from './components/ui.tsx';
 import { ApiError } from './lib.ts';
 import { Account } from './screens/account.tsx';
 import { Agents } from './screens/agents.tsx';
+import { Brief } from './screens/brief.tsx';
 import { Changes, changeSearch } from './screens/changes.tsx';
 import { Home } from './screens/home.tsx';
 import { Accounts, People, Teams, teamSearch } from './screens/lists.tsx';
@@ -32,7 +33,7 @@ const router = createRouter({
   routeTree: root.addChildren([
     route('/', Home), route('/accounts/$id', Account), route('/teams/$id', Team), route('/people/$id', Person),
     route('/accounts', Accounts), route('/people', People), route('/settings', Settings), route('/agents', Agents), route('/welcome', Welcome),
-    teams, changes,
+    teams, changes, route('/teams/$id/brief', Brief), route('/accounts/$id/brief', Brief),
     later('/review', 'Review queue', 2, 'Uncertain person matches, team merges and conflicts with your entries wait here for your answer.'),
     later('/ask', 'Ask', 6, 'Questions answered from your own database, with the records used.'),
     later('/sources', 'Sources and spend', 3, 'A switch, a spending cap and a retention rule for each source, and a log of every outside request.'),

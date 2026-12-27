@@ -127,7 +127,7 @@ function AccountBody({ d }: { d: AccountView }) {
               {d.owner && <span>Owner: {d.owner}</span>}{d.refreshedAt && <span title={fullDate(d.refreshedAt)}>Refreshed {age(d.refreshedAt, d.now)}</span>}
             </div>
           </div>
-          <div className="flex flex-wrap gap-2"><Later m={4}>Refresh</Later><Later m={6}>Export account brief</Later><button type="button" className="btn" onClick={() => open({ kind: 'account', edit: d })}>Edit</button><button type="button" className="btn btn-primary" onClick={addTeam}>Add a team</button></div>
+          <div className="flex flex-wrap gap-2"><Later m={4}>Refresh</Later><Link to="/accounts/$id/brief" params={{ id: d.id }} className="btn">Export account brief</Link><button type="button" className="btn" onClick={() => open({ kind: 'account', edit: d })}>Edit</button><button type="button" className="btn btn-primary" onClick={addTeam}>Add a team</button></div>
         </div>
       </div>
 

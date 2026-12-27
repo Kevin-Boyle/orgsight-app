@@ -1,5 +1,5 @@
 import { queryOptions } from '@tanstack/react-query';
-import { accountsView, agentsView, changesView, type ChangesQuery, docView, editsView, importView, optionsView, peopleView, savedView, searchView, settingsView, teamsView, type ImportInput } from '@orgsight/shared';
+import { accountsView, briefView, agentsView, changesView, type ChangesQuery, docView, editsView, importView, optionsView, peopleView, savedView, searchView, settingsView, teamsView, type ImportInput } from '@orgsight/shared';
 import {
   accountView, evidenceView, homeView, personView, shellView, teamView, daysBetween, type AccountView, type HomeView, type PersonView, type TeamView,
 } from '@orgsight/shared';
@@ -36,6 +36,7 @@ export const searchQuery = (q: string) => queryOptions({ queryKey: ['search', q]
 export const settingsQuery = queryOptions({ queryKey: ['settings'], queryFn: () => get('/settings', settingsView) });
 export const agentsQuery = queryOptions({ queryKey: ['agents'], queryFn: () => get('/agents', agentsView), refetchInterval: 30_000 });
 export const changesQueryOf = (f: ChangesQuery) => { const q = new URLSearchParams(Object.entries(f).flatMap(([k, v]) => (v ? [[k, String(v)]] : []))).toString(); return queryOptions({ queryKey: ['changes', q], queryFn: () => get(`/changes${q ? `?${q}` : ''}`, changesView) }); };
+export const briefQueryOf = (kind: 'teams' | 'accounts', id: string, mine: boolean) => queryOptions({ queryKey: ['brief', kind, id, mine], queryFn: () => get(`/${kind}/${id}/brief${mine ? '' : '?mine=no'}`, briefView) });
 export const editsQuery = queryOptions({ queryKey: ['edits'], queryFn: () => get('/edits', editsView) });
 export const docQuery = (id: string) => queryOptions({ queryKey: ['doc', id], queryFn: () => get(`/docs/${id}`, docView) });
 export const shellQuery = queryOptions({ queryKey: ['shell'], queryFn: () => get('/shell', shellView) });

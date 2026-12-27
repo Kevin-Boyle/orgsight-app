@@ -145,7 +145,7 @@ function TeamBody({ d }: { d: TeamView }) {
               {d.aliases.length > 0 && <span>Also called {d.aliases.join(', ')}</span>}{d.refreshedAt && <span title={fullDate(d.refreshedAt)}>Refreshed {age(d.refreshedAt, d.now)}</span>}
             </div>
           </div>
-          <div className="flex flex-wrap gap-2"><Later m={4}>Refresh</Later><Later m={6}>Export brief</Later><Link to="/sync" className="btn">Review Salesforce changes</Link><button type="button" className="btn btn-primary" onClick={() => open({ kind: 'team', edit: d })}>Edit team</button></div>
+          <div className="flex flex-wrap gap-2"><Later m={4}>Refresh</Later><Link to="/teams/$id/brief" params={{ id: d.id }} className="btn">Export brief</Link><Link to="/sync" className="btn">Review Salesforce changes</Link><button type="button" className="btn btn-primary" onClick={() => open({ kind: 'team', edit: d })}>Edit team</button></div>
         </div>
       </div>
       <Coverage d={d} />

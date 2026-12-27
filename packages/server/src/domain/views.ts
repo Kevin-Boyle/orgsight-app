@@ -259,7 +259,8 @@ export function team(db: Db, id: string): TeamView | null {
 
   const priorityMeta = (c: ClaimRow) => {
     if (c.basis === 'entered') return 'Entered by you';
-    const e = c.evidence[0]!;
+    const e = c.evidence[0];
+    if (!e) return 'No source saved';
     if (c.basis === 'inferred') return `Inferred from ${evidenceShort(c)}`;
     const kind = e.source === 'talk' ? 'Conference talk' : upper(SOURCE_LABEL[e.source]?.one ?? e.source);
     return `Stated. ${kind}${e.publishedAt ? `, ${e.source === 'talk' ? monthYear(e.publishedAt) : fullDate(e.publishedAt)}` : ''}`;

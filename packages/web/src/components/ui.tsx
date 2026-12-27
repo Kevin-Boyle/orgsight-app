@@ -83,7 +83,7 @@ export function NoticeProvider({ children }: { children: ReactNode }) {
   return (
     <Notice.Provider value={show}>
       {children}
-      <div role="status" className="pointer-events-none fixed inset-x-4 bottom-5 z-50 flex justify-center">
+      <div role="status" className="pointer-events-none fixed print:hidden inset-x-4 bottom-5 z-50 flex justify-center">
         {text && <div className="on-rail pointer-events-auto flex items-center gap-3 rounded-[10px] bg-ink py-1.5 pr-1.5 pl-4 text-control text-white"><span className="py-1">{text.text}</span>{text.undo ? <button type="button" className="min-h-9 rounded-[7px] px-3 font-semibold text-rail-accent hover:bg-rail-active" onClick={() => { const { undo } = text; setText(null); undo!(); }}>Undo</button> : <span className="w-2" />}</div>}
       </div>
     </Notice.Provider>
@@ -103,7 +103,7 @@ export function Later({ m, what, primary, danger, className = '', children }: { 
 
 // ------------------------------------------------------ screen states
 export const Page = ({ children }: { children: ReactNode }) => (
-  <div className="flex w-full max-w-[1320px] flex-col gap-[18px] px-4 pt-[22px] pb-10 rail:px-7">{children}</div>
+  <div className="flex w-full max-w-[1320px] flex-col gap-[18px] px-4 pt-[22px] pb-10 rail:px-7 print:p-0">{children}</div>
 );
 export const Columns = ({ main, side }: { main: ReactNode; side: ReactNode }) => (
   <div className="flex flex-wrap items-start gap-[18px]">

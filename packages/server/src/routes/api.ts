@@ -1,7 +1,7 @@
 import type { FastifyInstance, FastifyReply } from 'fastify';
 import { eq } from 'drizzle-orm';
 import {
-  accountInput, accountPatch, changesQuery, changesView, accountsView, accountView, docView, editsView, evidenceView, groupPatch, homeView, idParams, importInput, importView, itemInput, keyInput, leadInput, linkInput, noteInput, optionsView, peopleView, personInput, personPatch,
+  accountInput, accountPatch, briefQuery, briefView, changesQuery, changesView, accountsView, accountView, docView, editsView, evidenceView, groupPatch, homeView, idParams, importInput, importView, itemInput, keyInput, leadInput, linkInput, noteInput, optionsView, peopleView, personInput, personPatch,
   personView, savedView, searchView, settingsInput, settingsView, shellView, teamInput, teamPatch, teamsView, teamView, toolInput, relationshipInput, workspaceInput, type Region, type SavedView,
 } from '@orgsight/shared';
 import { z, ZodError, type ZodType } from 'zod';
@@ -10,6 +10,7 @@ import { backUp, backupFolder, listBackups } from '../backup.ts';
 import type { Db } from '../db/client.ts';
 import * as s from '../db/schema.ts';
 import type { Store } from '../db/store.ts';
+import { accountBrief, teamBrief } from '../domain/brief.ts';
 import { clock } from '../domain/clock.ts';
 import { edit, notHere, recentEdits, Refusal, rehearse, undo, type Edited } from '../domain/edit.ts';
 import { type ImportResult, missingFields, readFile, runImport } from '../domain/importer.ts';
@@ -46,6 +47,8 @@ export function registerApi(api: FastifyInstance, store: Store, secrets: Secrets
   record('/accounts/:id', accountView, 'account', (id) => views.account(store.db, id));
   record('/teams/:id', teamView, 'team', (id) => views.team(store.db, id));
   record('/people/:id', personView, 'person', (id) => views.person(store.db, id));
+  for (const [path, what, build] of [['/teams/:id/brief', 'team', teamBrief], ['/accounts/:id/brief', 'account', accountBrief]] as const)
+    api.get(path, async (req) => { const b = build(store.db, idOf(req.params, what), briefQuery.parse(req.query).mine === 'yes'); if (!b) throw notHere(what); return briefView.parse(b); });
   record('/claims/:id/evidence', evidenceView, 'fact', (id) => views.evidence(store.db, id));
   record('/docs/:id', docView, 'page', (id) => views.savedPage(store.db, id));
   api.get('/options', async (req) => optionsView.parse(views.options(store.db, z.object({ account: z.string().max(120).optional() }).parse(req.query).account)));

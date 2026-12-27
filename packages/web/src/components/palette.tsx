@@ -1,6 +1,6 @@
 import * as Dialog from '@radix-ui/react-dialog';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
-import { useNavigate } from '@tanstack/react-router';
+import { useNavigate, useRouterState } from '@tanstack/react-router';
 import { useState, type KeyboardEvent } from 'react';
 import type { SearchHit } from '@orgsight/shared';
 import { searchQuery } from '../lib.ts';
@@ -15,7 +15,9 @@ export function Palette({ close }: { close: () => void }) {
   const go = useNavigate(), open = useOpen(), q = text.trim();
   const found = useQuery({ ...searchQuery(q), enabled: q.length > 0, placeholderData: keepPreviousData, staleTime: 0 });
   const to = (path: string) => { close(); void go({ to: path }); };
+  const here = useRouterState({ select: (s) => /^\/(teams|accounts)\/[^/]+$/.exec(s.location.pathname)?.[0] });
   const commands: Item[] = ([
+    ...(here ? [['Export brief for this page', () => to(`${here}/brief`)]] : []),
     ['Add an account', () => open({ kind: 'account' })], ['Add a team', () => open({ kind: 'team' })], ['Add a person', () => open({ kind: 'person' })], ['Import a CSV file', () => open({ kind: 'import' })],
     ['Go to Home', () => to('/')], ['Go to Teams', () => to('/teams')], ['Go to People', () => to('/people')], ['Go to Agents', () => to('/agents')], ['Go to Settings', () => to('/settings')],
   ] as [string, () => void][]).filter(([name]) => name.toLowerCase().includes(q.toLowerCase())).map(([name, run]) => ({ key: name, group: 'Commands', name, detail: '', run }));

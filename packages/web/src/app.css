@@ -45,4 +45,6 @@
   .bone { background: var(--c-line); border-radius: 8px; animation: bone 1.4s ease-in-out infinite alternate; }
 }
 @keyframes bone { to { opacity: 0.5; } }
+@page { margin: 14mm; }
+@media print { body { background: #fff; font-size: 11px; line-height: 1.4; } }
 @media (prefers-reduced-motion: reduce) { .bone { animation: none; } }

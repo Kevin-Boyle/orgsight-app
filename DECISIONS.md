@@ -31,6 +31,12 @@
 - The source marker shows only where the change has a saved fact behind it. Sample changes have none.
 - New postings, tools and new teams come from research, in the milestones that build it.
 
+## Briefs
+- A statement goes in only when a saved fact supports it, and it lists its source. So open roles and changes without a saved source are left out.
+- A team brief keeps to four responsibilities, four priorities, six people and two sources per fact, so it fits one page. An account brief lists every team and can be longer.
+- PDF is made by the browser's own print window, so no PDF program is added.
+- "Include where I stand and my notes" can be switched off for a brief that will be passed on. Facts you typed in yourself stay, marked as entered by you.
+
 ## Research agents
 - Kevin asked for scheduled agents with a plan and a budget. The free part was built ahead of milestones 2 and 3, which wait for Kevin. The paid and page-reading steps come with the milestones that build them.
 - Agents run only while the app is open. Several missed times count as one run, at the next start.
