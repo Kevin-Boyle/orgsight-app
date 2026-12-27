@@ -8,6 +8,7 @@ import { Page } from './components/ui.tsx';
 import { ApiError } from './lib.ts';
 import { Account } from './screens/account.tsx';
 import { Agents } from './screens/agents.tsx';
+import { Changes, changeSearch } from './screens/changes.tsx';
 import { Home } from './screens/home.tsx';
 import { Accounts, People, Teams, teamSearch } from './screens/lists.tsx';
 import { Person } from './screens/person.tsx';
@@ -24,13 +25,15 @@ const root = createRootRoute({ component: Shell, notFoundComponent: () => <Messa
 const route = <P extends string>(path: P, component: () => React.ReactNode) => createRoute({ getParentRoute: () => root, path, component });
 const later = <P extends string>(path: P, title: string, m: number, what: string) => route(path, () => <Message title={title} text={`${what} This screen is not built yet. It comes with milestone ${m}.`} />);
 
+const teams = createRoute({ getParentRoute: () => root, path: '/teams', component: Teams, validateSearch: teamSearch });
+const changes = createRoute({ getParentRoute: () => root, path: '/changes', component: Changes, validateSearch: changeSearch });
+
 const router = createRouter({
   routeTree: root.addChildren([
     route('/', Home), route('/accounts/$id', Account), route('/teams/$id', Team), route('/people/$id', Person),
     route('/accounts', Accounts), route('/people', People), route('/settings', Settings), route('/agents', Agents), route('/welcome', Welcome),
-    createRoute({ getParentRoute: () => root, path: '/teams', component: Teams, validateSearch: teamSearch }),
+    teams, changes,
     later('/review', 'Review queue', 2, 'Uncertain person matches, team merges and conflicts with your entries wait here for your answer.'),
-    later('/changes', 'Changes', 4, 'A dated feed of what changed across all your accounts.'),
     later('/ask', 'Ask', 6, 'Questions answered from your own database, with the records used.'),
     later('/sources', 'Sources and spend', 3, 'A switch, a spending cap and a retention rule for each source, and a log of every outside request.'),
     later('/sync', 'Salesforce sync', 7, 'A preview of every change before anything is sent to Salesforce.'),

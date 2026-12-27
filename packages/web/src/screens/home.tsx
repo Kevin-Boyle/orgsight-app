@@ -100,7 +100,7 @@ function HomeBody({ d }: { d: HomeView }) {
                 <div className="min-w-0 flex-1"><ChangeText c={c} /></div>
                 <span className="flex-none text-caption text-muted">{shortDate(c.at, d.now)}</span>
               </div>
-            )) : <Empty>New teams, departures and postings will appear here after the first refresh.</Empty>}
+            )) : <Empty>New teams, departures and postings will appear here as you update your accounts, or after research.</Empty>}
           </Card>
           <Card title="Research running">
             {d.jobs.length ? d.jobs.map((j) => <JobRowItem key={j.id} job={j} />) : <Empty>Nothing is running. Research on a new account shows its progress here.</Empty>}

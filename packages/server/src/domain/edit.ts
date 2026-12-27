@@ -4,6 +4,7 @@ import { eq, getTableName, type SQL } from 'drizzle-orm';
 import type { SQLiteTable } from 'drizzle-orm/sqlite-core';
 import type { Db } from '../db/client.ts';
 import * as s from '../db/schema.ts';
+import { noteChanges } from './changes.ts';
 import { clock, localNow } from './clock.ts';
 
 /** A refusal in words the user can act on. */
@@ -63,6 +64,7 @@ export function edit<T>(db: Db, label: string | ((r: T) => string), run: (tx: Tx
     db.sqlite.pragma('defer_foreign_keys = ON');
     const tx = new Tx(db, by);
     const result = run(tx);
+    if (by !== 'agent') noteChanges(tx);
     db.searchStale = true;
     const text = typeof label === 'string' ? label : label(result);
     if (!tx.changes.length) return { editId: null, label: text, result };

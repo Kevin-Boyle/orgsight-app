@@ -25,6 +25,12 @@
 - "What is missing" offers "Fill in" by hand. The research actions in the drawings return with the milestones that build them.
 - Adding a second person with the same name asks first.
 
+## Changes
+- Your own edits and imports are recorded as changes when they show one: a departure, a move, a higher title, a new team name, a disbanded team. Typing in what you already know is not a change, so a new team, tool or person alone is not reported. A person with a start date in the last 90 days counts as an arrival.
+- A corrected typo can look like a change, so each item has Remove. A removed item stays in the database, hidden, so it is not reported again.
+- The source marker shows only where the change has a saved fact behind it. Sample changes have none.
+- New postings, tools and new teams come from research, in the milestones that build it.
+
 ## Research agents
 - Kevin asked for scheduled agents with a plan and a budget. The free part was built ahead of milestones 2 and 3, which wait for Kevin. The paid and page-reading steps come with the milestones that build them.
 - Agents run only while the app is open. Several missed times count as one run, at the next start.

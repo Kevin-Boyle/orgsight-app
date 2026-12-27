@@ -7,7 +7,7 @@ const LEVELS: [RegExp, number][] = [
   [/\b(chief|cto|cio)\b/i, 9], [/\b(vp|vice president|svp|evp)\b/i, 8], [/\bdirector\b/i, 7], [/\bhead\b/i, 7], [/\bmanager\b/i, 6], [/\b(tech(nical)? lead|team lead|lead)\b/i, 5],
   [/\bprincipal\b/i, 4], [/\bstaff\b/i, 3], [/\bsenior\b|\bsr\b/i, 2],
 ];
-const level = (title: string | null) => LEVELS.find(([re]) => title && re.test(title))?.[1] ?? 0;
+export const level = (title: string | null) => LEVELS.find(([re]) => title && re.test(title))?.[1] ?? 0;
 const RULE_REASON = ['Title names the team and a management level.', 'Most senior known member, going by title.'];
 
 /** Ranks by the first design: a title that names the team and a management level, then the most senior known member. */

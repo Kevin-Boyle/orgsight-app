@@ -5,7 +5,7 @@ import { expect, test } from '@playwright/test';
 const SP = '/teams/kestrel-logistics-storage-platform';
 const SCREENS = [
   ['home', '/', 'Your accounts'], ['account', '/accounts/kestrel-logistics', 'Kestrel Logistics'], ['team', SP, 'Storage Platform'], ['person', '/people/priya-raman', 'Priya Raman'],
-  ['accounts', '/accounts', 'Accounts'], ['teams', '/teams', 'Teams'], ['people', '/people', 'People'], ['settings', '/settings', 'Settings'], ['welcome', '/welcome', 'Welcome to Orgsight'],
+  ['accounts', '/accounts', 'Accounts'], ['teams', '/teams', 'Teams'], ['people', '/people', 'People'], ['settings', '/settings', 'Settings'], ['changes', '/changes', 'Changes'], ['welcome', '/welcome', 'Welcome to Orgsight'],
   ['team-sparse', '/teams/kestrel-logistics-mobile', 'Mobile'], ['account-ungrouped', '/accounts/tessel-energy', 'Tessel Energy'],
 ] as const;
 
@@ -60,6 +60,32 @@ test('links join the four screens', async ({ page }) => {
   await page.getByRole('navigation', { name: 'Breadcrumb' }).getByRole('link', { name: 'Storage Platform' }).click(); await h1('Storage Platform');
   await page.getByRole('navigation', { name: 'Breadcrumb' }).getByRole('link', { name: 'Kestrel Logistics' }).click(); await h1('Kestrel Logistics');
   await page.getByRole('navigation', { name: 'Breadcrumb' }).getByRole('link', { name: 'Accounts' }).click(); await h1('Accounts');
+});
+
+test('changes are filtered, and the filter is in the address', async ({ page }) => {
+  await page.goto('/changes');
+  const items = page.getByRole('listitem').filter({ has: page.getByRole('button', { name: /^Remove/ }) });
+  await expect(items).toHaveCount(8);
+  await page.getByLabel('Type:').selectOption('departure');
+  await expect(items).toHaveCount(2);
+  await page.getByLabel('Account:').selectOption({ label: 'Kestrel Logistics' });
+  await expect(items).toHaveCount(1);
+  await page.reload();
+  await expect(items).toHaveCount(1);
+  await page.getByRole('button', { name: 'Clear filters' }).click();
+  await expect(items).toHaveCount(8);
+  await page.getByLabel('When:').selectOption('7');
+  await expect(items).toHaveCount(2);
+});
+
+test('the account timeline groups changes by month', async ({ page }) => {
+  await page.goto('/accounts/kestrel-logistics');
+  await page.getByRole('button', { name: 'Timeline' }).click();
+  await expect(page.getByRole('region', { name: 'December 2026' })).toContainText('Wei Zhang left Storage Platform at Kestrel');
+  await expect(page.getByRole('region', { name: 'November 2026' })).toContainText('FoundationDB');
+  const { violations } = await new AxeBuilder({ page }).analyze();
+  expect(violations.filter((v) => v.impact === 'serious' || v.impact === 'critical').map((v) => v.id)).toEqual([]);
+  await page.screenshot({ path: 'e2e/screenshots/timeline-1440.png', fullPage: true });
 });
 
 test('loading, error and retry states', async ({ page }) => {

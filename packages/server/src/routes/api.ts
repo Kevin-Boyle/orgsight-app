@@ -1,7 +1,7 @@
 import type { FastifyInstance, FastifyReply } from 'fastify';
 import { eq } from 'drizzle-orm';
 import {
-  accountInput, accountPatch, accountsView, accountView, docView, editsView, evidenceView, groupPatch, homeView, idParams, importInput, importView, itemInput, keyInput, leadInput, linkInput, noteInput, optionsView, peopleView, personInput, personPatch,
+  accountInput, accountPatch, changesQuery, changesView, accountsView, accountView, docView, editsView, evidenceView, groupPatch, homeView, idParams, importInput, importView, itemInput, keyInput, leadInput, linkInput, noteInput, optionsView, peopleView, personInput, personPatch,
   personView, savedView, searchView, settingsInput, settingsView, shellView, teamInput, teamPatch, teamsView, teamView, toolInput, relationshipInput, workspaceInput, type Region, type SavedView,
 } from '@orgsight/shared';
 import { z, ZodError, type ZodType } from 'zod';
@@ -49,6 +49,7 @@ export function registerApi(api: FastifyInstance, store: Store, secrets: Secrets
   record('/claims/:id/evidence', evidenceView, 'fact', (id) => views.evidence(store.db, id));
   record('/docs/:id', docView, 'page', (id) => views.savedPage(store.db, id));
   api.get('/options', async (req) => optionsView.parse(views.options(store.db, z.object({ account: z.string().max(120).optional() }).parse(req.query).account)));
+  api.get('/changes', async (req) => changesView.parse(views.changes(store.db, changesQuery.parse(req.query))));
   api.get('/search', async (req) => searchView.parse({ hits: search(store.db, z.object({ q: z.string().max(200) }).parse(req.query).q) }));
   page('/edits', editsView, () => ({ edits: recentEdits(store.db) }));
   api.get('/people/:id/export', async (req, reply: FastifyReply) => {
@@ -97,6 +98,12 @@ export function registerApi(api: FastifyInstance, store: Store, secrets: Secrets
 
   // Deleting a person is final, so it is not an undoable edit.
   api.delete('/people/:id', async (req) => { const name = forgetPerson(store.db, idOf(req.params, 'person')); return saved(`Deleted ${name} everywhere`); });
+  api.delete('/changes/:id', async (req) => {
+    const id = idOf(req.params, 'change'), there = store.db.select().from(s.changeEvent).where(eq(s.changeEvent.id, id)).get();
+    if (!there || there.hiddenAt) throw notHere('change');
+    const e = edit(store.db, `Removed from Changes: ${there.shortText}`, (tx) => tx.update(s.changeEvent, id, { hiddenAt: tx.now }));
+    return saved(e.label, e);
+  });
   api.post('/edits/:id/undo', async (req) => saved(`Undone: ${undo(store.db, idOf(req.params, 'change'))}`));
 
   // -------------------------------------------------------------- import

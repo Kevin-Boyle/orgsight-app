@@ -282,6 +282,10 @@ export const changeEvent = sqliteTable('change_event', {
   occurredAt: text('occurred_at').notNull(),
   detectedAt: text('detected_at').notNull(),
   evidenceId: text('evidence_id'),
+  /** The fact that shows it, when there is one. */
+  claimId: text('claim_id'),
+  /** Set when the user takes it out of the feed. The row stays, so it is not reported again. */
+  hiddenAt: text('hidden_at'),
 }, (t) => [index('change_account').on(t.accountId)]);
 
 // -------------------------------------------------------- jobs and cost

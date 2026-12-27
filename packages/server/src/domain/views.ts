@@ -1,8 +1,8 @@
 /** Builds what each screen shows. Read-only. */
-import { and, desc, eq, inArray, sql } from 'drizzle-orm';
+import { and, desc, eq, inArray, isNull, sql } from 'drizzle-orm';
 import {
   COVERAGE_PARTS, GAP_ORDER, RELATIONSHIP, daysBetween,
-  type AccountView, type CoveragePart, type EvidenceView, type HomeView, type PersonRow, type PersonView, type Relationship, type ShellView, type TeamRow, type TeamView, type WorkType,
+  type AccountView, type ChangesQuery, type ChangesView, type CoveragePart, type EvidenceView, type HomeView, type PersonRow, type PersonView, type Relationship, type ShellView, type TeamRow, type TeamView, type WorkType,
 } from '@orgsight/shared';
 import type { Db } from '../db/client.ts';
 import * as s from '../db/schema.ts';
@@ -64,7 +64,7 @@ export function home(db: Db): HomeView {
   const accounts = db.select().from(s.account).orderBy(s.account.name).all();
   const teams = loadTeams(db, now);
   const people = db.select({ accountId: s.person.accountId }).from(s.person).where(eq(s.person.current, true)).all();
-  const changes = db.select().from(s.changeEvent).orderBy(desc(s.changeEvent.occurredAt)).all();
+  const changes = db.select().from(s.changeEvent).where(isNull(s.changeEvent.hiddenAt)).orderBy(desc(s.changeEvent.occurredAt)).all();
   const jobs = db.select().from(s.job).where(inArray(s.job.state, [...RUNNING])).orderBy(desc(s.job.progress)).all();
   const accountRel = latestRelationships(db, 'account');
   const review = db.select().from(s.reviewItem).where(eq(s.reviewItem.status, 'open')).all();
@@ -104,6 +104,26 @@ export function home(db: Db): HomeView {
   };
 }
 
+const MOST = 500;
+export function changes(db: Db, f: ChangesQuery): ChangesView {
+  const { now } = clock(db);
+  const since = f.since ?? (f.days ? new Date(Date.parse(`${now.slice(0, 10)}T00:00:00Z`) - f.days * 86_400_000).toISOString().slice(0, 10) : '');
+  const accounts = db.select().from(s.account).orderBy(s.account.name).all();
+  const all = db.select().from(s.changeEvent).where(isNull(s.changeEvent.hiddenAt)).orderBy(desc(s.changeEvent.occurredAt), desc(s.changeEvent.detectedAt), desc(sql`rowid`)).all();
+  const found = all.filter((c) => (!f.account || c.accountId === f.account) && (!f.type || c.type === f.type) && c.occurredAt >= since);
+  const shown = found.slice(0, MOST), ids = shown.flatMap((c) => c.claimId ?? []);
+  const name = (rows: { id: string; name: string }[]) => new Map(rows.map((r) => [r.id, r.name]));
+  const teams = name(db.select().from(s.team).all()), people = name(db.select().from(s.person).all()), where = name(accounts);
+  const basis = new Map(ids.length ? db.select().from(s.claim).where(inArray(s.claim.id, ids)).all().filter((c) => c.status === 'active').map((c) => [c.id, c.basis]) : []);
+  return {
+    now, total: found.length, any: all.length > 0, accounts: accounts.map((a) => ({ id: a.id, name: a.name })),
+    changes: shown.map((c) => ({
+      id: c.id, type: c.type, text: c.text, at: c.occurredAt, accountId: c.accountId, accountName: where.get(c.accountId)!, teamId: c.teamId, teamName: c.teamId ? teams.get(c.teamId) ?? null : null,
+      personId: c.personId, personName: c.personId ? people.get(c.personId) ?? null : null, fact: c.claimId && basis.has(c.claimId) ? { claimId: c.claimId, basis: basis.get(c.claimId)! } : null,
+    })),
+  };
+}
+
 const leadOf = (t: TeamFacts, names: Map<string, string>) => {
   const first = t.members.filter((m) => m.leadRank).sort((a, b) => Number(b.leadConfirmed) - Number(a.leadConfirmed) || a.leadRank! - b.leadRank!)[0];
   return first ? { name: names.get(first.personId)!, confirmed: first.leadConfirmed } : null;
@@ -118,7 +138,7 @@ export function account(db: Db, id: string): AccountView | null {
   const names = new Map(people.map((p) => [p.id, p.name]));
   const teams = loadTeams(db, now, id);
   const toolNames = new Map(db.select().from(s.tool).all().map((t) => [t.id, t.name]));
-  const changes = db.select().from(s.changeEvent).where(eq(s.changeEvent.accountId, id)).orderBy(desc(s.changeEvent.occurredAt)).all();
+  const changes = db.select().from(s.changeEvent).where(and(eq(s.changeEvent.accountId, id), isNull(s.changeEvent.hiddenAt))).orderBy(desc(s.changeEvent.occurredAt)).all();
 
   const card = (t: TeamFacts): AccountView['groups'][number]['teams'][number] => {
     const change = changes.find((c) => c.teamId === t.team.id);
@@ -204,7 +224,7 @@ export function team(db: Db, id: string): TeamView | null {
   const works = db.select({ w: s.publishedWork }).from(s.publishedWorkTeam).innerJoin(s.publishedWork, eq(s.publishedWork.id, s.publishedWorkTeam.workId))
     .where(eq(s.publishedWorkTeam.teamId, id)).orderBy(s.publishedWorkTeam.sortOrder).all().map((r) => r.w);
   const authors = db.select().from(s.publishedWorkPerson).all();
-  const changes = db.select().from(s.changeEvent).where(eq(s.changeEvent.teamId, id)).orderBy(desc(s.changeEvent.occurredAt)).all()
+  const changes = db.select().from(s.changeEvent).where(and(eq(s.changeEvent.teamId, id), isNull(s.changeEvent.hiddenAt))).orderBy(desc(s.changeEvent.occurredAt)).all()
     .filter((c) => daysBetween(c.detectedAt, now) <= 30);
   const told = winner(t.claims, 'summary'), summary = told?.value ? told : undefined;
   const candidates = t.members.filter((m) => m.leadRank).sort((x, y) => x.leadRank! - y.leadRank!);

@@ -42,6 +42,15 @@ export const changeRow = z.object({
   teamId: z.string().nullable(), teamName: z.string().nullable(), accountId: z.string(),
 });
 export type ChangeRow = z.infer<typeof changeRow>;
+export const changesQuery = z.object({
+  account: z.string().max(120).optional(), type: keys(CHANGE_TYPE).optional(), days: z.coerce.number().int().min(1).max(3660).optional(), since: z.string().regex(/^\d{4}-\d\d-\d\d$/, 'Give the date as YYYY-MM-DD.').optional(),
+});
+export type ChangesQuery = z.infer<typeof changesQuery>;
+export const changesView = z.object({
+  now: date, total: z.number(), any: z.boolean(), accounts: z.array(z.object({ id: z.string(), name: z.string() })),
+  changes: z.array(changeRow.extend({ accountName: z.string(), personId: z.string().nullable(), personName: z.string().nullable(), fact: factRef.nullable() })),
+});
+export type ChangesView = z.infer<typeof changesView>;
 
 export const jobRow = z.object({
   id: z.string(), label: z.string(), state: z.string(), progress: z.number(), stepText: z.string(), costUsd: z.number(),

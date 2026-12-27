@@ -295,7 +295,6 @@ export function deleteAccount(tx: Tx, id: string) {
   removeOrphans(tx);
   return a.name;
 }
-/** Saved pages and published work that nothing points at any more. */
 /** An agent that worked on a deleted account must not go on naming it. */
 export function dropFromAgents(tx: Tx, accountId: string) {
   for (const a of tx.db.select().from(s.agent).all()) {
@@ -307,6 +306,7 @@ export function dropFromAgents(tx: Tx, accountId: string) {
   }
 }
 
+/** Saved pages and published work that nothing points at any more. */
 export function removeOrphans(tx: Tx) {
   for (const r of tx.db.sqlite.prepare('select id from source_doc where id not in (select source_doc_id from evidence) and id not in (select source_doc_id from posting where source_doc_id is not null)').all() as { id: string }[]) tx.remove(s.sourceDoc, r.id);
   for (const r of tx.db.sqlite.prepare('select id from published_work where id not in (select work_id from published_work_person) and id not in (select work_id from published_work_team)').all() as { id: string }[]) {

@@ -42,4 +42,4 @@ Every change except deleting a person can be undone for 30 days in Settings, und
 
 ## Not built yet
 
-Pasting profiles, public sources, refresh, changes, the agent steps that research or cost money, export, ask and Salesforce sync. Their controls say which milestone brings them.
+Pasting profiles, public sources, refresh, changes found by research, the agent steps that research or cost money, export, ask and Salesforce sync. Their controls say which milestone brings them.

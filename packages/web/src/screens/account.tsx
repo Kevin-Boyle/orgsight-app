@@ -6,7 +6,8 @@ import { FactMarker } from '../components/evidence.tsx';
 import { Filter } from '../components/filter.tsx';
 import { useOpen } from '../components/forms.tsx';
 import { DataTable, type Column } from '../components/table.tsx';
-import { Card, Chip, Columns, CoverageBar, Empty, Failed, Later, laterText, Loading, Page, RELATIONSHIP_TONE, Row, STATUS_TONE, type Tone } from '../components/ui.tsx';
+import { Card, Chip, Columns, CoverageBar, Empty, Failed, Later, Loading, Page, RELATIONSHIP_TONE, Row, STATUS_TONE, type Tone } from '../components/ui.tsx';
+import { Timeline } from './changes.tsx';
 import { PeopleTable } from './lists.tsx';
 import { accountQuery, age, fullDate, plural, shortDate } from '../lib.ts';
 
@@ -101,7 +102,7 @@ export function Account() {
   return <AccountBody key={id} d={q.data} />;
 }
 
-const savedView = (): View => { const v = localStorage.getItem('orgsight.accountView'); return v === 'list' ? 'list' : 'map'; };
+const savedView = (): View => { const v = localStorage.getItem('orgsight.accountView'); return VIEWS.find(([k]) => k === v)?.[0] ?? 'map'; };
 
 function AccountBody({ d }: { d: AccountView }) {
   const open = useOpen(), addTeam = () => open({ kind: 'team', accountId: d.id });
@@ -150,7 +151,7 @@ function AccountBody({ d }: { d: AccountView }) {
           : view !== 'timeline' && !teams.length ? <Card title="Teams"><Empty action={<button type="button" className="btn btn-primary" onClick={addTeam}>Add a team</button>}>The teams inside {d.name} will appear here.</Empty></Card>
           : view === 'map' ? <OrgMap d={d} groups={d.groups.map((g) => ({ ...g, teams: g.teams.filter(keep) }))} colour={colour} />
           : view === 'list' ? <section aria-label="Team list" className="card overflow-hidden">{teams.some(keep) ? <DataTable label="Teams table" columns={listColumns(d)} rows={teams.filter(keep)} minWidth={860} /> : <p className="p-[18px]">No team matches the filters.</p>}</section>
-          : <Card title="Timeline"><Empty action={<button type="button" className="btn" onClick={() => pick('map')}>Back to the org map</button>}>{laterText('The month-by-month timeline', 4)}</Empty></Card>
+          : <Timeline accountId={d.id} name={d.name} />
         }
         side={
           <>
