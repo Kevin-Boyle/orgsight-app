@@ -37,6 +37,12 @@
 - PDF is made by the browser's own print window, so no PDF program is added.
 - "Include where I stand and my notes" can be switched off for a brief that will be passed on. Facts you typed in yourself stay, marked as entered by you.
 
+## Access for other programs
+- A key reads, or reads and changes. No key reaches settings, other keys, undo or the choice of workspace. Only a hash of a key is stored.
+- The Claude connection (MCP) is served at `/mcp` by the same server, so there is no second program to run. It needs a key, and every tool in it only reads.
+- Programs see the workspace that is open. When that is the sample, the Claude connection says so.
+- CSV cells that start like a formula get a quote mark first, so a spreadsheet does not run them.
+
 ## Research agents
 - Kevin asked for scheduled agents with a plan and a budget. The free part was built ahead of milestones 2 and 3, which wait for Kevin. The paid and page-reading steps come with the milestones that build them.
 - Agents run only while the app is open. Several missed times count as one run, at the next start.

@@ -10,7 +10,9 @@ import { registerAgents } from './agents/routes.ts';
 import type { Deps } from './agents/run.ts';
 import { localNow } from './domain/clock.ts';
 import { registerApi } from './routes/api.ts';
+import { registerMcp } from './routes/mcp.ts';
 import type { Secrets } from './secrets.ts';
+import { checkToken } from './tokens.ts';
 
 export const webDist = fileURLToPath(new URL('../../web/dist', import.meta.url));
 export interface AppOptions { port: number; secrets: Secrets; dist?: string; /** Development only: the page comes from Vite, which cannot hand out the session cookie. */ noSession?: boolean; agents?: Deps }
@@ -35,9 +37,13 @@ export async function buildApp(store: Store, opts: AppOptions) {
     reply.header('content-security-policy', "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; frame-ancestors 'none'; form-action 'self'; base-uri 'none'");
     reply.header('x-content-type-options', 'nosniff');
     reply.header('referrer-policy', 'no-referrer');
-    if (req.url.startsWith('/api/')) {
+    if (req.url.startsWith('/api/') || /^\/mcp(\?|$)/.test(req.url)) {
       reply.header('cache-control', 'no-store');
-      if (!opts.noSession && !signedIn(req.headers.cookie)) return reply.code(401).send({ error: 'Reload this page to connect to Orgsight again.', code: 'session' });
+      // Another program sends its own key. The Claude connection takes nothing else, so a web page can never use it.
+      if (req.headers.authorization !== undefined || !req.url.startsWith('/api/')) {
+        const no = checkToken(store, req.headers.authorization ?? '', req.method, req.url);
+        if (no) return reply.code(no.status).send({ error: no.error });
+      } else if (!opts.noSession && !signedIn(req.headers.cookie)) return reply.code(401).send({ error: 'Reload this page to connect to Orgsight again.', code: 'session' });
     } else if (req.url !== '/health') reply.header('set-cookie', `${cookie}=${session}; Path=/; HttpOnly; SameSite=Strict`);
   });
   // Forms on other sites can only send these types, so the API takes JSON alone.
@@ -47,6 +53,8 @@ export async function buildApp(store: Store, opts: AppOptions) {
 
   app.get('/health', async () => ({ app: 'orgsight', pid: process.pid }));
   await app.register(async (api) => { registerApi(api, store, opts.secrets); registerAgents(api, store, opts.agents ?? liveDeps); }, { prefix: '/api/v1' });
+
+  registerMcp(app, store);
 
   const dist = opts.dist ?? webDist;
   if (existsSync(join(dist, 'index.html'))) {

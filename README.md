@@ -25,6 +25,10 @@ Everything is in `~/Library/Application Support/Orgsight/`, readable only by you
 
 Every change except deleting a person can be undone for 30 days in Settings, under Recent changes. Set `ORGSIGHT_DB` or `ORGSIGHT_PORT` to use another file or port.
 
+## Let other programs read it
+
+In Settings, under Access for other programs, create a key. It is shown once. Send it as `Authorization: Bearer <key>` to `http://127.0.0.1:4310/api/v1/…`, for example `/accounts`, `/teams`, `/people`, `/changes?since=2026-12-01`, `/search?q=…`, `/teams/<id>/brief` or `/export/teams`. The same window gives the command that connects Claude Code. That connection only reads.
+
 ## Work on it
 
 | To | Run |
@@ -42,4 +46,4 @@ Every change except deleting a person can be undone for 30 days in Settings, und
 
 ## Not built yet
 
-Pasting profiles, public sources, refresh, changes found by research, the agent steps that research or cost money, ask, the API for other programs and Salesforce sync. Their controls say which milestone brings them.
+Pasting profiles, public sources, refresh, changes found by research, the agent steps that research or cost money, Ask and Salesforce sync. Their controls say which milestone brings them.

@@ -158,6 +158,24 @@ test('an agent is set up with a plan, schedule and budget, and runs', async ({ p
   await h1(page, 'Ordering');
 });
 
+test('an access key is shown once, works, and can be removed', async ({ page, playwright }) => {
+  await page.goto('/settings');
+  await page.getByRole('button', { name: 'Create a key' }).click();
+  await page.getByLabel('Which program is it for?').fill('Claude Code');
+  await page.getByRole('button', { name: 'Create key' }).click();
+  await expect(dialog(page)).toContainText('claude mcp add --transport http orgsight http://127.0.0.1:4320/mcp');
+  const token = (await dialog(page).locator('code').first().textContent())!;
+  await look(page, 'form-key');
+  const other = await playwright.request.newContext({ baseURL: 'http://127.0.0.1:4320', extraHTTPHeaders: { authorization: `Bearer ${token}` } });
+  expect((await other.get('/api/v1/teams')).status()).toBe(200);
+  await page.getByRole('button', { name: 'Done' }).click();
+  await expect(page.getByText(token)).toHaveCount(0);
+  await page.getByRole('button', { name: 'Remove the key for Claude Code' }).click();
+  await expect(page.getByText('No program has access.')).toBeVisible();
+  expect((await other.get('/api/v1/teams')).status()).toBe(401);
+  await other.dispose();
+});
+
 test('settings: cap, regions, backup, undo list and the sample', async ({ page }) => {
   await page.goto('/settings');
   await page.getByLabel(/Monthly spending cap/).fill('25');

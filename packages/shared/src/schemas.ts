@@ -206,4 +206,6 @@ export const settingsView = z.object({
   workspace: z.enum(['own', 'sample']), hasSample: z.boolean(), own: z.object({ accounts: z.number(), teams: z.number(), people: z.number() }),
   backups: z.array(z.object({ name: z.string(), at: date, sizeKb: z.number() })), backupFolder: z.string(),
 });
+export const tokensView = z.object({ tokens: z.array(z.object({ id: z.string(), label: z.string(), scope: z.enum(['read', 'read_write']), createdAt: date, lastUsedAt: date.nullable() })) });
+export const newTokenView = z.object({ token: z.string() });
 export type SettingsView = z.infer<typeof settingsView>;

@@ -3,6 +3,7 @@ import { Link } from '@tanstack/react-router';
 import { useState } from 'react';
 import { Modal } from '../components/dialog.tsx';
 import { useSave } from '../components/save.tsx';
+import { Access } from '../components/access.tsx';
 import { CapForm, KeyForm, RegionForm } from '../components/setup.tsx';
 import { Card, Columns, Empty, Failed, Loading, Page, Row } from '../components/ui.tsx';
 import { clockTime, editsQuery, fullDate, plural, settingsQuery } from '../lib.ts';
@@ -47,7 +48,8 @@ export function Settings() {
               <p className="pt-2 text-caption break-words text-muted">In {d.backupFolder}. A person you delete stays in older backups until those are replaced.</p>
             </Card>
             <Card title="Kept on this Mac"><p className="text-ink-2">Saved page text is deleted {d.retentionDays} days after it was fetched. The quotes behind facts are kept.</p><p className="pt-2 text-caption break-words text-muted">Your data is in {d.dataFile}</p></Card>
-            <Card title="API access"><p className="text-ink-2">Read-only access for other tools comes with milestone 6.</p></Card>
+            <Access />
+            <Card title="Take your data out"><p className="pb-2.5 text-ink-2">Spreadsheet files of what is open now{d.workspace === 'sample' ? ', which is the sample' : ''}.</p><div className="flex flex-wrap gap-2">{(['accounts', 'teams', 'people'] as const).map((k) => <a key={k} className="btn" href={`/api/v1/export/${k}`} download>{k.charAt(0).toUpperCase() + k.slice(1)} CSV</a>)}</div></Card>
             <Link to="/welcome" className="link self-start">Open the Welcome page</Link>
           </>
         }

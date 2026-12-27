@@ -61,4 +61,5 @@ export const settingsInput = z.object({
   excludedRegions: z.array(keys(REGIONS)).optional(),
 });
 export const keyInput = z.object({ key: z.string().trim().regex(/^sk-ant-[A-Za-z0-9_-]{20,300}$/, 'This does not look like a Claude API key. It starts with sk-ant-.') });
+export const tokenInput = z.object({ label: z.string().trim().min(1, 'Name the program that will use it.').max(60, 'Keep the name under 60 characters.'), scope: z.enum(['read', 'read_write']) });
 export const workspaceInput = z.object({ active: z.enum(['own', 'sample']) });

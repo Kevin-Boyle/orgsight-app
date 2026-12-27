@@ -1,7 +1,7 @@
 import type { FastifyInstance, FastifyReply } from 'fastify';
 import { eq } from 'drizzle-orm';
 import {
-  accountInput, accountPatch, briefQuery, briefView, changesQuery, changesView, accountsView, accountView, docView, editsView, evidenceView, groupPatch, homeView, idParams, importInput, importView, itemInput, keyInput, leadInput, linkInput, noteInput, optionsView, peopleView, personInput, personPatch,
+  accountInput, accountPatch, newTokenView, tokenInput, tokensView, briefQuery, briefView, changesQuery, changesView, accountsView, accountView, docView, editsView, evidenceView, groupPatch, homeView, idParams, importInput, importView, itemInput, keyInput, leadInput, linkInput, noteInput, optionsView, peopleView, personInput, personPatch,
   personView, savedView, searchView, settingsInput, settingsView, shellView, teamInput, teamPatch, teamsView, teamView, toolInput, relationshipInput, workspaceInput, type Region, type SavedView,
 } from '@orgsight/shared';
 import { z, ZodError, type ZodType } from 'zod';
@@ -14,10 +14,12 @@ import { accountBrief, teamBrief } from '../domain/brief.ts';
 import { clock } from '../domain/clock.ts';
 import { edit, notHere, recentEdits, Refusal, rehearse, undo, type Edited } from '../domain/edit.ts';
 import { type ImportResult, missingFields, readFile, runImport } from '../domain/importer.ts';
+import { EXPORTS } from '../domain/export.ts';
 import { exportPerson, forgetPerson } from '../domain/privacy.ts';
 import * as r from '../domain/records.ts';
 import { search } from '../domain/search.ts';
 import * as views from '../domain/views.ts';
+import { createToken, listTokens, removeToken } from '../tokens.ts';
 import { CLAUDE_KEY, type Secrets } from '../secrets.ts';
 
 export const DEFAULT_EXCLUDED: Region[] = ['eu_eea', 'uk', 'ch'];
@@ -144,6 +146,13 @@ export function registerApi(api: FastifyInstance, store: Store, secrets: Secrets
   });
   api.put('/settings/claude-key', async (req) => { await secrets.set(CLAUDE_KEY, keyInput.parse(req.body).key); return saved('Key saved in the Mac Keychain'); });
   api.delete('/settings/claude-key', async () => { await secrets.remove(CLAUDE_KEY); return saved('Key removed from the Mac Keychain'); });
+  page('/tokens', tokensView, () => ({ tokens: listTokens(store) }));
+  api.post('/tokens', async (req) => { const v = tokenInput.parse(req.body); return newTokenView.parse({ token: createToken(store, v.label, v.scope) }); });
+  api.delete('/tokens/:id', async (req) => { if (!removeToken(store, idOf(req.params, 'access key'))) throw notHere('access key'); return saved('Access key removed. The program that used it can no longer connect.'); });
+  api.get('/export/:kind', async (req, reply: FastifyReply) => {
+    const { kind } = z.object({ kind: z.enum(['accounts', 'teams', 'people']) }).parse(req.params);
+    return reply.type('text/csv; charset=utf-8').header('content-disposition', `attachment; filename="orgsight-${kind}.csv"`).send(EXPORTS[kind](store.db));
+  });
   api.post('/backups', async () => { await backUp(store, secrets); return saved('Backup saved'); });
   api.post('/workspace', async (req) => { const { active } = workspaceInput.parse(req.body); store.use(active); return saved(active === 'own' ? 'This is your own workspace' : 'This is the sample workspace'); });
   api.delete('/workspace/sample', async () => { store.use('own'); store.removeSample(); return saved('Sample data removed'); });
